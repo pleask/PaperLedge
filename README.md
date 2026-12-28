@@ -17,7 +17,11 @@ The download runs on Apple silicon Macs with macOS 13 or later. You can use it w
 3. Double-click a paper to read it. PaperLedge uses [PaperPane](https://github.com/pleask/PaperPane) if installed, then your usual PDF reader. Pick a different one in **Settings → PDF reader**.
 4. Select **Notes** to read comments and highlights. Choose **Add note** or **Edit note** to write in Markdown, then press **⌘S**. Hover over the notebook icon on a paper to read the note without leaving your place. To cite the paper, copy its citation key or BibTeX entry from **Details**.
 
-If you see a URL in place of the title or a missing byline, click **Fix** beside **Edit**. PaperLedge checks the source and lists any corrections above the citation, where you can undo them.
+## Fix a reference
+
+If a paper you saved from Safari shows up under its web address, open **Details** and click the **Fix** wand beside **Edit**. PaperLedge can recover the title, authors and year from the paper itself. Check the changes above **Citation**, where you can also undo them.
+
+[See a before-and-after example](docs/guide.md#fix-reference-metadata) · Available in PaperLedge 0.5.5 and later.
 
 ## Find a paper even if you’ve forgotten its title
 

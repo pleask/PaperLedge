@@ -33,6 +33,8 @@ Open [the Vision Transformer paper on arXiv](https://arxiv.org/abs/2010.11929) a
 
 Click **Review in PaperLedge** and wait for the transfer to finish. In **Save from Safari**, check the **Library** destination, title, authors, source address and attachments, then choose **Save reference**. Anyone who can read that folder can read what you save.
 
+If Safari saved the web address as the title or missed the authors, select the saved reference and click [**Details → Fix**](guide.md#fix-reference-metadata) in PaperLedge 0.5.5 or later.
+
 In **Details**, **Source** opens the live site. **Open snapshot** requires [PaperPane](https://github.com/pleask/PaperPane) 0.7 or later. If you save a changed snapshot to the same reference, you can choose between versions.
 
 PaperLedge saves the offline copy as HTML. In PaperPane 0.8 or later the text reflows as you resize the window. Links to sections, figures and footnotes within the saved page work offline when their destinations were captured. Earlier snapshots open in this view too. If a link or image was missing from the original capture, save the page again to include it.

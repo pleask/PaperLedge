@@ -2,7 +2,7 @@
 
 A PaperLedge library is a folder in Finder. Each reference has its own subfolder containing the bibliographic details, any attachments and the notes people have saved there. You can open an existing Papis library or create one without installing Papis.
 
-[Get PaperLedge](../README.md) · [Import from Zotero](#import-from-zotero) · [Search and ask questions](#search-and-ask-questions) · [Share a library](#share-a-library) · [Troubleshooting](#troubleshooting)
+[Get PaperLedge](../README.md) · [Import from Zotero](#import-from-zotero) · [Search and ask questions](#search-and-ask-questions) · [Fix metadata](#fix-reference-metadata) · [Share a library](#share-a-library) · [Troubleshooting](#troubleshooting)
 
 ![PaperLedge showing the library, a selected paper and its details](library.png)
 
@@ -74,10 +74,23 @@ For large libraries, PaperLedge can shortlist up to 120 records and read passage
 - **A record by hand.** Press **⇧⌘N**. Separate authors with `and` and tags with commas. Use **Choose PDF** to include a local file. To attach one later, select the record and click **Attach PDF**.
 - **A webpage or passage.** The [Safari guide](safari.md) explains how to save a snapshot or a selection. In **Details**, **Source** opens the live site and **Open snapshot** opens a saved copy in PaperPane 0.7 or later. With an older reader, choose **Include page text** in Safari to keep a Markdown copy in **Notes**.
 - **Folders and tags.** Select a folder to see its contents and subfolders. Click a chevron to fold a branch without changing the list. Use **Details → Edit** to add tags, then click a tag to see the papers that share it.
-- **Correct a reference.** If a URL or filename appears in place of the title, select the reference and click the wand labelled **Fix** beside **Edit**. PaperLedge checks the selected PDF, saved webpage or publication record. When you’re signed in, ChatGPT can help read the credits. PaperLedge applies supported changes straight away and lists them above the citation. Choose **Undo correction** to restore the previous values.
-- **Citation keys.** Fix can replace a key generated from a bare URL. It keeps custom keys, the existing folder, notes and attachments. If you already cited the URL-based key in a manuscript, update the citation or undo the change.
-- **Correct several titles.** Choose **Current results** in the message bar and send `Fix these references`. To change only one title, select the reference and send `Fix this title`.
 - **Citations.** In **Details**, click the citation key to copy it, or **BibTeX** for the whole entry. **Export** saves the current list as a BibTeX file. Choose **All references** first if you want the entire library.
+
+## Fix reference metadata
+
+Select a reference and open **Details**. If it has several PDFs, choose the one with the title page. Click the **Fix** wand beside **Edit** (PaperLedge 0.5.5 or later).
+
+PaperLedge checks the selected PDF, a saved webpage or the publication record. If you’re signed in, [ChatGPT can help identify the authors and publication details](#what-leaves-your-mac). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
+
+In this example, PaperLedge finds the title, three authors and publication details on the first page of a fictional report. It also replaces the citation key generated from the URL with `reed2025survey`.
+
+| Before                                                                             | After clicking Fix                                                                                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| ![Details showing a URL as the title and the Fix wand beside Edit](fix-before.png) | ![Survey of Migratory Birds with its authors, year, new citation key and Undo correction button](fix-after.png) |
+
+PaperLedge keeps custom citation keys, notes, attachments and the existing folder. **If you’ve already cited the paper** and the key changed, update the citation in your manuscript or undo the correction.
+
+**To tidy several titles at once**, choose **+ → Look in → Current results** in the message bar and send `Fix these references`. This checks titles locally. For just the selected title, send `Fix this title`.
 
 ## Read and link notes
 
@@ -127,6 +140,7 @@ Only use online features with material you have permission to share. PaperLedge 
 | What happened                                      | What to check                                                                                                                                   |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | A colleague's change hasn't appeared.              | Check the folder path, wait for your storage provider to finish syncing and press **⌘R**.                                                       |
+| Fix couldn’t verify the details.                   | Use **Attach PDF** to add a copy with a readable title page or **Edit** to enter a DOI, then click [**Fix**](#fix-reference-metadata) again.    |
 | A PDF won't download.                              | Choose **Without PDF** and **Add to library**, then use **Attach PDF** with a copy you have access to.                                          |
 | A question misses text in a PDF.                   | PaperLedge reads the first PDF on the record, up to 160 pages and 1.5 million characters. Scanned pages may need text recognition first.        |
 | Notes are missing after a move.                    | Check that the companion Markdown and JSON files travelled with the document. A different version of the PDF can prevent annotations appearing. |
