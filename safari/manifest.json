@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Save to PaperLedge",
+  "description": "Collect a paper, web page or selection in a folder you choose.",
+  "version": "0.5.2",
+  "icons": { "48": "icon48.png", "96": "icon96.png", "128": "icon128.png" },
+  "action": {
+    "default_title": "Save to PaperLedge",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "button16.png", "32": "button32.png", "64": "button64.png" }
+  },
+  "permissions": ["activeTab", "scripting", "nativeMessaging"]
+}

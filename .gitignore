@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+work/
+release/
+dist/
+*.log
+
+# Private captures and portable notebooks
+*.shelfclip
+*.paperpane-*.json
+.zotero.json
+*.pdf
+.env*
+.zotero-import.json
+.zotero-report.md
+zotero.sqlite*

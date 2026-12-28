@@ -1,0 +1,825 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowDownWideNarrow,
+  ArrowRight,
+  BookOpen,
+  Check,
+  Cloud,
+  Compass,
+  Download,
+  File,
+  FileText,
+  Folder,
+  FolderOpen,
+  Globe2,
+  Hash,
+  LibraryBig,
+  NotebookPen,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  X,
+} from 'lucide-react'
+import { api, Editor, Locations, LocationDialog, Mark, Preferences, SafariHelp, Spin } from './forms.jsx'
+import { Record, Notes } from './panels.jsx'
+import { Folders } from './Folders.jsx'
+import { NoteBadge } from './NoteBadge.jsx'
+import { tree, matchesFolder } from '../desktop/folders.cjs'
+import AgentBar from './AgentBar.jsx'
+import { ZoteroDialog } from './ZoteroDialog.jsx'
+import { LibraryCheck } from './LibraryCheck.jsx'
+const categories = [
+  ['All references', LibraryBig, () => true],
+  ['With PDFs', FileText, (i) => i.pdfs.length],
+  ['Web pages', Globe2, (i) => i.snapshots.length || (i.type === 'misc' && i.url)],
+  ['With notes', NotebookPen, (i) => i.readerNotes.length || i.notes.some((n) => !i.clips.includes(n))],
+]
+function ActivityCount({ result, id }) {
+  const n = result?.counts?.[id]
+  const type = result?.activityFilter?.type
+  if (!n || !type || type === 'added') return null
+  return (
+    <span className="activity-count">
+      {n} {type}
+      {n === 1 ? '' : 's'}
+    </span>
+  )
+}
+function App() {
+  const [s, set] = useState(null),
+    [sel, select] = useState(''),
+    [result, setResult] = useState(null),
+    [cat, setCat] = useState(0),
+    [tag, setTag] = useState(''),
+    [folder, setFolder] = useState(''),
+    [sort, order] = useState('recent'),
+    [modal, show] = useState(null),
+    [panel, tab] = useState('Details'),
+    [toast, tell] = useState(''),
+    [busy, wait] = useState(''),
+    [dirty, setDirty] = useState(false),
+    [drag, setDrag] = useState(false),
+    [rev, bump] = useState(0),
+    [draftNote, setDraftNote] = useState(null)
+  const timer = useRef(),
+    assistant = useRef(),
+    actions = useRef(),
+    backlog = useRef([]),
+    processing = useRef(false)
+  const query = result?.query || ''
+  const matches = result?.ids
+  function notify(text) {
+    clearTimeout(timer.current)
+    tell(text)
+    timer.current = setTimeout(() => tell(''), 5000)
+  }
+  async function perform(fn, label = '') {
+    if (label) wait(label)
+    try {
+      return await fn()
+    } catch (e) {
+      notify(e.message)
+      return null
+    } finally {
+      if (label) wait('')
+    }
+  }
+  const guard = () => !dirty || window.confirm('Discard your unsaved note?')
+  const update = (account) => set((old) => (old ? { ...old, account } : old))
+  function clearSearch() {
+    if (!guard()) return false
+    if (dirty) {
+      setDirty(false)
+      setDraftNote(null)
+      tab('Details')
+    }
+    tell('')
+    setResult(null)
+  }
+  function reset(id = '') {
+    select(id)
+    tell('')
+    setResult(null)
+    setCat(0)
+    setTag('')
+    setFolder('')
+    tab('Details')
+    setDirty(false)
+    setDraftNote(null)
+  }
+  function applyResults(result, user, originalQuery) {
+    if (user !== undefined && query !== originalQuery) return
+    if (!guard()) return
+    setTag('')
+    setFolder('')
+    setCat(0)
+    setDirty(false)
+    tab('Details')
+    setResult({ ...result, query: result.query || user || '' })
+    select(result.ids[0] || '')
+    order('recent')
+  }
+  function navigate(id, open = false) {
+    const item = all.find((i) => i.id === id)
+    if (!item) {
+      notify('This reference is no longer available.')
+      return false
+    }
+    if (!guard()) return false
+    if (!items.some((i) => i.id === id)) reset(id)
+    else {
+      select(id)
+      setDirty(false)
+      tab('Details')
+    }
+    if (open && (item.pdfs.length || item.snapshots.length || item.url || item.doi)) openItem(item)
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' }))
+    return true
+  }
+  const receive = (state) => {
+    if (state.active !== s?.active) reset()
+    set(state)
+  }
+  async function refresh(manual = false) {
+    if (!s?.libraryId || processing.current || busy || modal || dirty) return
+    processing.current = true
+    try {
+      await perform(
+        async () => {
+          const next = await api('refresh', s.libraryId)
+          set((old) => (old?.libraryId === next.libraryId ? next : old))
+          bump((n) => n + 1)
+        },
+        manual ? 'Refreshing…' : '',
+      )
+    } finally {
+      processing.current = false
+    }
+  }
+  const openLocation = (root) => {
+    if (guard())
+      perform(async () => {
+        const data = await api('select', root)
+        reset()
+        set(data)
+      }, 'Reading library…')
+  }
+  const forget = (root) => {
+    if (
+      guard() &&
+      window.confirm('Disconnect this folder from PaperLedge? The files will stay where they are.')
+    )
+      perform(async () => {
+        receive(await api('forget', root))
+        show(null)
+      })
+  }
+  function filter(next, topic = '', path = '') {
+    if (!guard()) return
+    select('')
+    setCat(next)
+    setTag(topic)
+    setFolder(path)
+    tell('')
+    setResult(null)
+    if (panel === 'Notes') tab('Details')
+  }
+  function choose(id) {
+    if (id === sel || guard()) {
+      select(id)
+    }
+  }
+  function showEditor(initial = {}) {
+    if (!guard()) return
+    if (!s?.active) {
+      if (Object.keys(initial).length) backlog.current.push({ ...initial, fromSafari: false })
+      show('folder')
+      return
+    }
+    if (dirty) {
+      setDirty(false)
+      tab('Details')
+    }
+    show({ editor: initial })
+  }
+  async function incoming() {
+    if (!s || modal || busy || dirty || processing.current || (!s.active && backlog.current.length))
+      return
+    processing.current = true
+    try {
+      const clip = backlog.current.shift() || (await api('pop'))
+      if (!clip) return
+      if (clip.error) {
+        notify(clip.error)
+        return
+      }
+      if (!s.active) {
+        backlog.current.unshift(clip)
+        show('folder')
+        return
+      }
+      show({ editor: { ...clip, fromSafari: clip.fromSafari ?? !clip.token } })
+    } finally {
+      processing.current = false
+    }
+  }
+  actions.current = {
+    incoming,
+    refresh,
+    applyResults,
+    navigate,
+    review: showEditor,
+    note(id, text) {
+      if (!navigate(id)) return false
+      tab('Notes')
+      setDraftNote({ id, text })
+      return true
+    },
+    complete(result) {
+      if (s.libraryId !== result.state.libraryId) return
+      if (dirty || modal) {
+        set(result.state)
+        notify('Saved the reference. Your current work is still open.')
+      } else addComplete(result, false)
+    },
+    shortcut: (key) => {
+      if (modal || busy) return
+      if (key === 'search') assistant.current?.find()
+      if (key === 'add') assistant.current?.compose('Add ')
+      if (key === 'manual') showEditor()
+      if (key === 'refresh') refresh(true)
+      if (key === 'ask') assistant.current?.focus()
+      if (key === 'check') checkLibrary()
+      if (['folder', 'settings', 'zotero'].includes(key) && guard()) show(key)
+    },
+  }
+  useEffect(() => {
+    const on = window.shelf.on
+    const un = [
+      on('incoming', () => actions.current.incoming()),
+      on('dirty', () => actions.current.refresh()),
+      on('shortcut', (key) => actions.current.shortcut(key)),
+      on('account', update),
+    ]
+    perform(async () => set(await api('start')))
+    const check = setInterval(() => actions.current.incoming(), 2200)
+    const quit = (e) => {
+      if (document.querySelector('[data-dirty="true"]')) {
+        e.preventDefault()
+        e.returnValue = false
+      }
+    }
+    window.addEventListener('beforeunload', quit)
+    return () => {
+      un.forEach((fn) => fn())
+      clearInterval(check)
+      window.removeEventListener('beforeunload', quit)
+    }
+  }, [])
+  useEffect(() => {
+    if (s && !modal && s.active && !dirty) incoming()
+  }, [s?.active, modal, dirty])
+  const all = s?.items || []
+  const folders = useMemo(() => tree(all, s?.collectionFolders), [all, s?.collectionFolders])
+  const tags = useMemo(() => {
+    const counts = new Map()
+    for (const item of all) for (const name of item.tags) counts.set(name, (counts.get(name) || 0) + 1)
+    return [...counts].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [all])
+  const base = useMemo(
+    () =>
+      all.filter(
+        (i) => categories[cat][2](i) && matchesFolder(i, folder) && (!tag || i.tags.includes(tag)),
+      ),
+    [all, cat, tag, folder],
+  )
+  const items = useMemo(() => {
+    let found
+    if (matches) {
+      const index = new Map(base.map((i) => [i.id, i]))
+      found = matches.map((id) => index.get(id)).filter(Boolean)
+    } else found = [...base]
+    if (matches && sort === 'recent') return found
+    return found.sort((a, b) =>
+      sort === 'title'
+        ? a.title.localeCompare(b.title)
+        : sort === 'year'
+          ? b.year.localeCompare(a.year)
+          : sort === 'author'
+            ? a.author.localeCompare(b.author)
+            : (Date.parse(b.added) || b.modified) - (Date.parse(a.added) || a.modified),
+    )
+  }, [base, matches, sort])
+  const it = items.find((i) => i.id === sel) || items[0]
+  useEffect(() => {
+    if (it && it.id !== sel) select(it.id)
+  }, [it?.id, sel])
+  if (!s)
+    return (
+      <div className="loading">
+        <Spin />
+        {toast || 'Opening PaperLedge…'}
+      </div>
+    )
+  const active = s.locations.find((l) => l.root === s.active)
+  const close = () => show(null)
+  const importZotero = () => guard() && show('zotero')
+  function checkLibrary() {
+    show(s.active ? 'check' : 'folder')
+  }
+  function addComplete(result, editing) {
+    set(result.state)
+    reset(result.id)
+    close()
+    notify(
+      result.missingImages
+        ? 'Saved the page. ' +
+            result.missingImages +
+            ' image' +
+            (result.missingImages === 1 ? ' was' : 's were') +
+            ' unavailable offline.'
+        : result.archived
+          ? 'Saved a snapshot with the existing reference'
+          : result.clipped
+            ? 'Added this passage to the existing reference'
+            : result.attached
+              ? 'Attached the PDF to the existing reference'
+              : result.duplicate
+                ? 'Already in this library. Opened the existing reference.'
+                : editing
+                  ? 'Changes saved'
+                  : 'Saved to ' +
+                    result.state.locations.find((l) => l.root === result.state.active)?.name,
+    )
+  }
+  async function drop(e) {
+    e.preventDefault()
+    setDrag(false)
+    if (modal || busy) return
+    const receiver = assistant.current
+    const files = []
+    for (const file of e.dataTransfer.files) {
+      try {
+        const r = await window.shelf.drop(file)
+        if (r.error) notify(r.error)
+        else if (r.value.token) files.push(r.value)
+        else backlog.current.push(r.value)
+      } catch (e) {
+        notify(e.message)
+      }
+    }
+    if (receiver === assistant.current) receiver?.files(files)
+    else if (files.length) notify('You switched libraries. Drop the PDF again to review it here.')
+    incoming()
+  }
+  const openItem = (item) =>
+    perform(() =>
+      api(item.pdfs.length ? 'open' : item.snapshots.length ? 'snapshot' : 'url', s.libraryId, item.id),
+    )
+  return (
+    <div
+      className="layout"
+      data-dirty={dirty}
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (e.dataTransfer.types.includes('Files')) setDrag(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.relatedTarget) setDrag(false)
+      }}
+      onDrop={drop}
+    >
+      <nav>
+        <div className="mac"></div>
+        <div className="brand">
+          <Mark />
+          PaperLedge
+        </div>
+        <div className="navscroll">
+          <div className="group">
+            <div className="heading">
+              Libraries
+              <button
+                title="Connect a library"
+                aria-label="Connect a library"
+                className="icon"
+                onClick={() => guard() && show('folder')}
+              >
+                <Plus />
+              </button>
+            </div>
+            {s.locations.map((l) => (
+              <button
+                key={l.root}
+                title={l.root}
+                className={'nav-item ' + (s.active === l.root ? 'current' : '')}
+                onClick={() => openLocation(l.root)}
+              >
+                {l.drive ? <Cloud /> : <Folder />}
+                <span>{l.name}</span>
+                {s.active === l.root && <Check />}
+              </button>
+            ))}
+            {!s.locations.length && (
+              <button className="nav-item" onClick={() => show('folder')}>
+                <FolderOpen />
+                Connect a folder
+              </button>
+            )}
+          </div>
+          {active && (
+            <>
+              <div className="group">
+                <div className="heading">Browse</div>
+                {categories.map(([title, Icon, include], i) => (
+                  <button
+                    className={'nav-item ' + (i === cat && !tag && !folder ? 'selected' : '')}
+                    key={i}
+                    onClick={() => filter(i)}
+                  >
+                    <Icon />
+                    <span>{title}</span>
+                    <small>{all.filter(include).length}</small>
+                  </button>
+                ))}
+              </div>
+              <Folders
+                key={s.libraryId}
+                folders={folders}
+                current={folder}
+                choose={(path) => filter(0, '', path)}
+              />
+              <div className="group">
+                <div className="heading">Tags</div>
+                {tags.length ? (
+                  tags.map(([t, n]) => (
+                    <button
+                      key={t}
+                      className={'nav-item ' + (tag === t ? 'selected' : '')}
+                      onClick={() => filter(0, t)}
+                    >
+                      <Hash />
+                      <span>{t}</span>
+                      <small>{n}</small>
+                    </button>
+                  ))
+                ) : (
+                  <p>Tag papers to group them here.</p>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+        <div className="bottom">
+          <button className="nav-item" onClick={() => show('safari')}>
+            <Compass />
+            Safari extension
+          </button>
+          <button className="nav-item" onClick={() => guard() && show('settings')}>
+            <Settings />
+            Settings
+          </button>
+        </div>
+      </nav>
+      <div className="workspace">
+        {!active ? (
+          <main className="welcome">
+            <div className="top" />
+            <section>
+              <div className="illustration">
+                <Mark />
+              </div>
+              <h1>Your research library</h1>
+              <p>
+                Keep PDFs, notes and references together in a folder you control. Open an existing Papis
+                library or start with an empty folder.
+              </p>
+              <Locations
+                state={s}
+                onZotero={importZotero}
+                choose={(which) =>
+                  perform(async () => receive(await api('folder', which)), 'Reading library…')
+                }
+              />
+              <p className="hint">
+                For a team library, share the folder using your storage provider. Everyone with access
+                can read the files and notes.
+              </p>
+            </section>
+          </main>
+        ) : (
+          <main>
+            <header className="top toolbar">
+              <div className="library-path">
+                <button
+                  title={s.active}
+                  aria-label="Show library in Finder"
+                  className="path"
+                  onClick={() => perform(() => api('reveal', s.libraryId))}
+                >
+                  {active.drive ? <Cloud /> : <FolderOpen />}
+                  <span className="truncate">
+                    {[active.name, ...(folder ? folder.split('/') : [])].join('  ›  ')}
+                  </span>
+                </button>
+                {query && (
+                  <div className="active-filter" title={query}>
+                    <button
+                      className="edit-filter"
+                      title="Edit search in the PaperLedge bar"
+                      aria-label="Edit filter"
+                      onClick={() => assistant.current?.find(query)}
+                    >
+                      <Search />
+                      <span className="truncate">{query}</span>
+                    </button>
+                    <button onClick={clearSearch} className="icon" aria-label="Clear search">
+                      <X />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="line tools">
+                <button
+                  title="Refresh library"
+                  aria-label="Refresh library"
+                  className="icon"
+                  onClick={() => refresh(true)}
+                >
+                  <RefreshCw />
+                </button>
+                <button
+                  title="Export results as BibTeX"
+                  className="secondary"
+                  disabled={!items.length}
+                  onClick={() =>
+                    perform(async () => {
+                      if (
+                        await api(
+                          'bib',
+                          s.libraryId,
+                          items.map((i) => i.id),
+                          true,
+                        )
+                      )
+                        notify('BibTeX exported')
+                    })
+                  }
+                >
+                  <Download /> Export
+                </button>
+              </div>
+            </header>
+            <div className="body">
+              <section className="list">
+                <div className="list-head">
+                  <div className="line between">
+                    <h1>
+                      {query
+                        ? 'Search results'
+                        : folder
+                          ? folder.split('/').at(-1)
+                          : tag
+                            ? '# ' + tag
+                            : categories[cat][0]}{' '}
+                      <small>{items.length}</small>
+                    </h1>
+                    <div className="sort">
+                      <ArrowDownWideNarrow />
+                      <select
+                        aria-label="Sort"
+                        value={sort}
+                        onChange={(e) => {
+                          if (guard()) order(e.target.value)
+                        }}
+                      >
+                        <option value="recent">{query || matches ? 'Relevance' : 'Recent'}</option>
+                        <option value="title">Title</option>
+                        <option value="author">Author</option>
+                        <option value="year">Year</option>
+                      </select>
+                    </div>
+                  </div>
+                  {s.warnings.length > 0 && (
+                    <details className="warning">
+                      <summary>{s.warnings.length} library issues</summary>
+                      {s.warnings.map((v, i) => (
+                        <p key={i}>{v}</p>
+                      ))}
+                    </details>
+                  )}
+                </div>
+                {items.length ? (
+                  <div
+                    className="rows"
+                    key={JSON.stringify([folder, tag, cat, query, s.active])}
+                    onKeyDown={(e) => {
+                      if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+                        e.preventDefault()
+                        const next = items[items.indexOf(it) + (e.key === 'ArrowUp' ? -1 : 1)]
+                        if (next) {
+                          choose(next.id)
+                          document.getElementById(next.id)?.focus()
+                        }
+                      }
+                      if (e.key === 'Enter' && it && !e.target.closest('.note-badge')) {
+                        e.preventDefault()
+                        openItem(it)
+                      }
+                    }}
+                  >
+                    {items.map((item) => (
+                      <div className="row-wrap" key={item.id}>
+                        <button
+                          id={item.id}
+                          className={'row ' + (item === it ? 'active' : '')}
+                          aria-pressed={item === it}
+                          onClick={() => choose(item.id)}
+                          onDoubleClick={() => openItem(item)}
+                        >
+                          <span className={'kind ' + (!item.pdfs.length ? 'web' : '')}>
+                            {item.pdfs.length ? <FileText /> : item.url ? <Globe2 /> : <File />}
+                          </span>
+                          <div>
+                            <strong>{item.title}</strong>
+                            <div className="authors">
+                              {item.author?.replaceAll(' and ', ', ') || item.journal || item.ref}
+                            </div>
+                            <div className="tags">
+                              <ActivityCount id={item.id} result={result} />
+                              {item.tags.slice(0, 3).map((t) => (
+                                <span className="pill" key={t}>
+                                  {t}
+                                </span>
+                              ))}
+                              {item.tags.length > 3 && <small>+{item.tags.length - 3}</small>}
+                            </div>
+                          </div>
+                          <div className="year">{item.year}</div>
+                        </button>
+                        {(item.notes.length > 0 || item.readerNotes.length > 0) && (
+                          <NoteBadge
+                            item={item}
+                            libraryId={s.libraryId}
+                            open={() => {
+                              if (!guard()) return
+                              if (it?.id !== item.id) setDirty(false)
+                              select(item.id)
+                              tab('Notes')
+                            }}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="empty">
+                    <div className="large">
+                      <BookOpen />
+                    </div>
+                    <h2>{all.length ? 'No matches' : 'Add your first reference'}</h2>
+                    <p>
+                      {all.length
+                        ? 'Try a different search or remove your filters.'
+                        : 'Tell PaperLedge what to add below. You can also drop a PDF here or save a page from Safari.'}
+                    </p>
+                    <div className="line wrap">
+                      {result?.webQuery && (
+                        <button
+                          className="primary web-action"
+                          onClick={() => assistant.current?.web(result.webQuery)}
+                        >
+                          Search online
+                          <ArrowRight />
+                        </button>
+                      )}
+                      {all.length ? (
+                        <button className="secondary" onClick={() => filter(0)}>
+                          Clear filters
+                        </button>
+                      ) : (
+                        <button className="primary" onClick={() => assistant.current?.compose('Add ')}>
+                          <Plus />
+                          Add a paper
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </section>
+              <aside>
+                <div className="tabs">
+                  {['Details', 'Notes'].map((t) => (
+                    <button
+                      key={t}
+                      className={panel === t ? 'active' : ''}
+                      onClick={() => {
+                        if (panel !== t && guard()) tab(t)
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                {!it ? (
+                  <div className="section blank">
+                    <h2>Reference details</h2>
+                    <p>Select a reference to read it, view notes or copy its citation.</p>
+                    <button className="text-button" onClick={() => show('safari')}>
+                      <Compass /> Set up Safari
+                    </button>
+                  </div>
+                ) : panel === 'Notes' ? (
+                  <Notes
+                    key={it.id}
+                    it={it}
+                    state={s}
+                    onState={set}
+                    notify={notify}
+                    setDirty={setDirty}
+                    draftNote={draftNote?.id === it.id ? draftNote : null}
+                    consume={() => setDraftNote(null)}
+                    revision={rev}
+                  />
+                ) : (
+                  <Record
+                    key={it.id}
+                    it={it}
+                    state={s}
+                    perform={perform}
+                    edit={() => showEditor(it)}
+                    onState={set}
+                    notify={notify}
+                    filter={(name) => filter(0, name)}
+                  />
+                )}
+              </aside>
+            </div>
+          </main>
+        )}
+        <AgentBar
+          ref={assistant}
+          key={s.libraryId}
+          state={s}
+          items={items}
+          selected={it}
+          filtered={!!(query || tag || folder || cat || matches)}
+          update={update}
+          notify={notify}
+          query={query}
+          onZotero={importZotero}
+          onCheck={checkLibrary}
+          applied={() => tell('')}
+          onRepaired={set}
+          note={(...args) => actions.current.note(...args)}
+          apply={(...args) => actions.current.applyResults(...args)}
+          view={(...args) => actions.current.navigate(...args)}
+          review={(draft) => actions.current.review(draft)}
+          save={async (paper, withPDF) => {
+            const result = await api(
+              'add',
+              s.libraryId,
+              paper,
+              paper.token,
+              withPDF ? paper.pdf : null,
+              !paper.snapshot && (paper.type === 'misc' || paper.previewTicket) ? paper.clip || '' : '',
+              s.active,
+              paper.snapshot?.ticket,
+            )
+            actions.current.complete(result)
+            return result.id
+          }}
+          connect={() => show('folder')}
+        />
+      </div>
+      {modal === 'folder' && (
+        <LocationDialog state={s} onState={receive} close={close} onZotero={importZotero} />
+      )}
+      {modal === 'zotero' && <ZoteroDialog close={close} onState={receive} />}
+      {modal === 'check' && <LibraryCheck state={s} close={close} />}
+      {modal === 'safari' && <SafariHelp close={close} />}
+      {modal === 'settings' && (
+        <Preferences
+          state={s}
+          onState={receive}
+          update={update}
+          close={close}
+          report={notify}
+          forget={forget}
+          onCheck={checkLibrary}
+        />
+      )}
+      {modal?.editor && <Editor state={s} initial={modal.editor} close={close} onDone={addComplete} />}
+      {(toast || busy) && (
+        <div className="toast" role="status">
+          {busy && <Spin />}
+          {busy || toast}
+        </div>
+      )}
+      {drag && <div className="drag">Drop PDFs or Safari clips here</div>}
+    </div>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)

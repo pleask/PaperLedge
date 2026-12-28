@@ -1,0 +1,293 @@
+import React, { useState, useEffect } from 'react'
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  FolderOpen,
+  Paperclip,
+  Pencil,
+} from 'lucide-react'
+import { api, Spin, readerName } from './forms.jsx'
+export function Record({ it, state, perform, edit, onState, notify, filter }) {
+  const [file, setFile] = useState(0)
+  const [snapshot, setSnapshot] = useState(0)
+  const openSnapshot = () => perform(() => api('snapshot', state.libraryId, it.id, snapshot))
+  const copy = async (mode) =>
+    perform(async () => {
+      const str = mode === 'key' ? it.ref : await api('bib', state.libraryId, [it.id], false)
+      await navigator.clipboard.writeText(str)
+      notify(mode === 'key' ? 'Citation key copied' : 'BibTeX copied')
+    })
+  return (
+    <div className="record section">
+      <div className="line between">
+        <span className="eyebrow">{it.type === 'misc' && it.url ? 'Web page' : it.type}</span>
+        <button className="text-button" onClick={edit}>
+          <Pencil /> Edit
+        </button>
+      </div>
+      <h2>{it.title}</h2>
+      {it.author && <p className="byline">{it.author.replaceAll(' and ', ', ')}</p>}
+      <p className="muted">{[it.journal, it.year].filter(Boolean).join(' · ')}</p>
+      {!!it.tags.length && (
+        <div className="tags">
+          {it.tags.map((t) => (
+            <button className="pill" key={t} onClick={() => filter(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      {it.pdfs.length > 1 && (
+        <select aria-label="Choose PDF" value={file} onChange={(e) => setFile(+e.target.value)}>
+          {it.pdfs.map((pdf, i) => (
+            <option key={i} value={i}>
+              {pdf}
+            </option>
+          ))}
+        </select>
+      )}
+      {it.snapshots.length > 1 && (
+        <select
+          aria-label="Choose snapshot"
+          value={snapshot}
+          onChange={(e) => setSnapshot(+e.target.value)}
+        >
+          {it.snapshots.map((name, index) => (
+            <option key={name} value={index}>
+              {!index
+                ? 'Latest snapshot'
+                : index === it.snapshots.length - 1
+                  ? 'Original snapshot'
+                  : 'Snapshot ' + (it.snapshots.length - index)}
+            </option>
+          ))}
+        </select>
+      )}
+      <div className="line">
+        {!it.pdfs.length && !!it.snapshots.length && (
+          <button className="primary grow" onClick={openSnapshot}>
+            <ArrowUpRight /> Open snapshot
+          </button>
+        )}
+        {!!it.pdfs.length && (
+          <div className="split-reader grow">
+            <button
+              className="primary grow"
+              onClick={() => perform(() => api('open', state.libraryId, it.id, file))}
+            >
+              <ArrowUpRight /> <span className="truncate">Open in {readerName(state)}</span>
+            </button>
+            <label
+              className="pick-reader"
+              title="Open the original PDF once in another reader. PaperPane notes stay separate."
+            >
+              <ChevronDown />
+              <select
+                aria-label="Open with"
+                value=""
+                onChange={(event) => {
+                  const once = event.target.value
+                  if (once) perform(() => api('open', state.libraryId, it.id, file, once))
+                }}
+              >
+                <option value="" hidden disabled>
+                  Open with
+                </option>
+                <optgroup label="Open original PDF once with">
+                  <option value="preview">Preview</option>
+                  {state.hasPaperPane && <option value="paperpane">PaperPane</option>}
+                  <option value="system">System default</option>
+                  <option value="choose">Choose another app…</option>
+                </optgroup>
+              </select>
+            </label>
+          </div>
+        )}
+        {(it.url || it.doi) && (
+          <button
+            className={!it.pdfs.length && !it.snapshots.length ? 'primary grow' : 'secondary'}
+            title={it.url || it.doi}
+            onClick={() => perform(() => api('url', state.libraryId, it.id))}
+          >
+            <ExternalLink /> Source
+          </button>
+        )}
+      </div>
+      {!!it.pdfs.length && !!it.snapshots.length && (
+        <button className="text-button" onClick={openSnapshot}>
+          <ArrowUpRight /> Open snapshot
+        </button>
+      )}
+      <div className="line files">
+        <button
+          className="text-button"
+          onClick={() =>
+            perform(async () => onState(await api('attach', state.libraryId, it.id, it.revision)))
+          }
+        >
+          <Paperclip /> Attach PDF
+        </button>
+        <button
+          className="text-button"
+          onClick={() => perform(() => api('reveal', state.libraryId, it.id))}
+        >
+          <FolderOpen /> Show in Finder
+        </button>
+      </div>
+      <div className="block citation">
+        <span className="eyebrow">Citation</span>
+        <div className="line between">
+          <button className="code" title="Copy citation key" onClick={() => copy('key')}>
+            {it.ref}
+            <Copy />
+          </button>
+          <button className="text-button" onClick={() => copy('bib')}>
+            <Copy /> BibTeX
+          </button>
+        </div>
+      </div>
+      {it.abstract && (
+        <div className="block">
+          <span className="eyebrow">Abstract</span>
+          <p className="abstract">{it.abstract}</p>
+        </div>
+      )}
+      <div className="block metadata">
+        {it.doi && (
+          <p>
+            <b>DOI</b>
+            {it.doi}
+          </p>
+        )}
+        {it.url && (
+          <p>
+            <b>Source</b>
+            {it.url}
+          </p>
+        )}
+        <p>
+          <b>Folder</b>
+          {it.relative}
+        </p>
+        {it.repaired && (
+          <div className="repair-info">
+            <span>
+              Updated {it.repaired.fields.join(', ')} · {it.repaired.source}
+            </span>
+            <button
+              className="text-button"
+              title={
+                it.repaired.original
+                  ? 'Restore “' + it.repaired.original + '”'
+                  : 'Restore previous fields'
+              }
+              onClick={() =>
+                perform(async () => {
+                  onState(await api('undoRepair', state.libraryId, it.id, it.revision))
+                  notify('Restored the original reference')
+                })
+              }
+            >
+              Undo correction
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+export function Notes({ it, state, onState, notify, setDirty, revision, draftNote, consume }) {
+  const [notes, setNotes] = useState([]),
+    [draft, setDraft] = useState(''),
+    [busy, setBusy] = useState(true),
+    [error, setError] = useState('')
+  const mine = notes.find((n) => n.mine),
+    changed = !!mine && mine.text !== draft
+  useEffect(() => {
+    setDirty(changed)
+    return () => setDirty(false)
+  }, [changed])
+  useEffect(() => {
+    if (changed) return
+    let mounted = true
+    api('notes', state.libraryId, it.id)
+      .then((n) => {
+        if (mounted) {
+          setNotes(n)
+          setDraft(n.find((r) => r.mine)?.text || '')
+          setBusy(false)
+        }
+      })
+      .catch((e) => {
+        if (mounted) {
+          setError(e.message)
+          setBusy(false)
+        }
+      })
+    return () => {
+      mounted = false
+    }
+  }, [it.id, it.revision, revision])
+  useEffect(() => {
+    if (!draftNote || busy || !mine) return
+    if (draftNote.text) setDraft((prev) => [prev, draftNote.text].filter(Boolean).join('\n\n'))
+    consume()
+    requestAnimationFrame(() => document.querySelector('.notes textarea')?.focus())
+  }, [draftNote, busy, mine])
+  async function save() {
+    setError('')
+    setBusy(true)
+    try {
+      const result = await api('saveNote', state.libraryId, it.id, mine.revision, draft)
+      setNotes(notes.map((n) => (n.mine ? { ...n, revision: result.revision, text: draft } : n)))
+      onState(result.state)
+      notify(result.warning || 'Markdown saved')
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="section notes">
+      <h2>{it.title}</h2>
+      <div className="line between">
+        <b>{state.profile.name}</b>
+        <span className="muted">Markdown</span>
+      </div>
+      <textarea
+        placeholder="What would you like to remember?"
+        aria-label="Your note"
+        value={draft}
+        disabled={busy || !mine}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.metaKey && e.key === 's') {
+            e.preventDefault()
+            if (changed) save()
+          }
+        }}
+      />
+      <div className="line">
+        <small>Visible to everyone with access to this folder.</small>
+        <button className="primary" disabled={!changed || busy} onClick={save}>
+          {busy ? <Spin /> : 'Save note'}
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {notes
+        .filter((n) => !n.mine)
+        .sort((a, b) => Number(it.clips.includes(a.name)) - Number(it.clips.includes(b.name)))
+        .map((n) => (
+          <div className="block" key={n.name}>
+            <span className="eyebrow">
+              {it.clips.includes(n.name) ? 'Saved page' : n.label || n.name}
+            </span>
+            <p className="note">{n.text}</p>
+          </div>
+        ))}
+    </div>
+  )
+}

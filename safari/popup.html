@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Save to PaperLedge</title>
+  <link rel="stylesheet" href="popup.css" />
+  <header><img src="icon48.png" alt="" width="26" /><strong>PaperLedge</strong></header>
+  <main>
+    <div id="kind">Reading this tab…</div>
+    <h1></h1>
+    <div id="source"></div>
+    <label hidden><input type="checkbox" id="include" /><span></span></label>
+    <label hidden id="offline"
+      ><input type="checkbox" id="snapshot" /><span>Keep an offline snapshot</span></label
+    >
+    <button disabled>Review in PaperLedge</button>
+    <p role="status"></p>
+    <footer hidden>
+      <a id="open">Open directly</a> · <a id="download" download="Reference.shelfclip">Download clip</a>
+    </footer>
+  </main>
+  <script src="metadata.js"></script>
+  <script src="popup.js"></script>
+</html>
