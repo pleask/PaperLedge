@@ -1,0 +1,164 @@
+import { _electron as electron } from 'playwright'
+import { join, resolve } from 'node:path'
+import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
+import { PDFDocument } from 'pdf-lib'
+import { parse } from 'yaml'
+import { refFor } from '../desktop/library.cjs'
+import assert from 'node:assert/strict'
+
+const root = await mkdtemp(resolve('work/metadata-'))
+const url = 'https://meru.example/shorebird-populations-2025.pdf'
+const title = 'Survey of Migratory Birds'
+const authors = 'Ann Reed and Ahmed Abdi and Sam Cruz'
+const institution = 'MERU'
+const year = '2025'
+const pdf = await PDFDocument.create()
+pdf.setTitle(title)
+const sheet = pdf.addPage()
+sheet.drawText(title, { x: 40, y: 750, size: 20 })
+sheet.drawText('Authors: ' + authors.replaceAll(' and ', ', '), { x: 40, y: 700, size: 12 })
+sheet.drawText('Date: 15 April ' + year, { x: 40, y: 680, size: 12 })
+sheet.drawText(institution + ' research report', { x: 40, y: 660, size: 12 })
+const data = Buffer.from(await pdf.save())
+const dir = join(root, 'example'),
+  yaml = join(dir, 'info.yaml')
+await mkdir(dir)
+const key = refFor({ title: url })
+await writeFile(
+  yaml,
+  'title: "' +
+    url +
+    '"\nurl: "' +
+    url +
+    '"\nref: ' +
+    key +
+    '\nfiles: [paper.pdf]\ntype: article\ntags: [Fieldwork]\nnotes: [notes.md]\n',
+)
+await writeFile(join(dir, 'paper.pdf'), data)
+await writeFile(join(dir, 'notes.md'), 'Local notes stay here.')
+await mkdir(join(root, 'other'))
+const untouched = join(root, 'other', 'info.yaml')
+const other = 'title: A second reference\nref: alreadyCited\n'
+await writeFile(untouched, other)
+// Hold the simulated signed-in response open for cancellation and selection
+// changes. No account, network or test hooks are needed in the application.
+function startFixture(load) {
+  if (!process.argv.includes('--hidden-shelf-test')) throw Error('Expected a hidden test window')
+  const state = { status: 'signedIn' }
+  load('./account.cjs').createAccount = () => ({ state, check: () => state, close() {} })
+  load('./terra-session.cjs').createReader = () => ({
+    close() {},
+    request: ({ signal }) =>
+      new Promise((resolve, reject) => {
+        globalThis.finish = () =>
+          resolve({
+            title: 'Survey of Migratory Birds',
+            authors: ['Ann Reed', 'Ahmed Abdi', 'Sam Cruz'],
+            year: '2025',
+            report: true,
+            institution: 'MERU',
+          })
+        signal.addEventListener('abort', () => reject(Error('Cancelled')), { once: true })
+      }),
+  })
+  load('./main.cjs')
+}
+const fixture = join(root, 'fixture.cjs')
+await writeFile(
+  fixture,
+  '(' +
+    startFixture +
+    ')(require("node:module").createRequire(' +
+    JSON.stringify(resolve('desktop/main.cjs')) +
+    '))',
+)
+const instance = await electron.launch({ args: [fixture, '--hidden-shelf-test'] })
+try {
+  const page = await instance.firstWindow()
+  page.setDefaultTimeout(9000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const record = page.locator('.record')
+  const button = (name) => record.getByRole('button', { name, exact: true })
+  const inspect = async () => parse(await readFile(yaml, 'utf8'))
+  await page.getByText('Your research library').waitFor()
+  await instance.evaluate(({ dialog, nativeTheme, BrowserWindow }, root) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [root] })
+    nativeTheme.themeSource = 'dark'
+    BrowserWindow.getAllWindows()[0].setSize(978, 682)
+  }, root)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  await page.getByRole('button', { name: /Open or create a library/ }).click()
+  await page.locator('.row').filter({ hasText: url }).first().click()
+  const bar = page.getByLabel('Message PaperLedge')
+  const draft = 'Keep my draft'
+  await bar.fill(draft)
+  await bar.press('Escape')
+  const action = button('Fix')
+  await action.waitFor()
+  assert.ok(await action.locator('svg').count())
+  await page.screenshot({ scale: 'css', path: 'work/fix-before.png' })
+  const start = async () => {
+    await action.click()
+    await record.locator('.repair-status').filter({ hasText: 'with ChatGPT' }).waitFor()
+    assert.ok(await action.isDisabled())
+  }
+  await start()
+  await button('Stop metadata fix').click()
+  await record.getByText('Stopped.').waitFor()
+  assert.equal((await inspect()).title, url)
+  await start()
+  await page.locator('.row').filter({ hasText: 'A second reference' }).click()
+  const active = record.locator('h2')
+  await active.filter({ hasText: 'A second reference' }).waitFor()
+  await instance.evaluate(() => globalThis.finish())
+  const updated = page.locator('.row').filter({ hasText: title })
+  await updated.waitFor()
+  assert.equal(await active.innerText(), 'A second reference')
+  await updated.click()
+  await button('Undo correction').waitFor()
+  assert.match(await record.locator('.repair-info').innerText(), /with ChatGPT/)
+  const current = await inspect()
+  const newKey = refFor({ title, author: authors, year })
+  assert.equal(await record.locator('h2').innerText(), title)
+  assert.equal(await bar.inputValue(), draft)
+  assert.equal(current.author, authors)
+  assert.equal(current.year, year)
+  assert.equal(current.institution, institution)
+  assert.equal(current.type, 'techreport')
+  assert.equal(current.ref, newKey)
+  assert.equal(current.url, url)
+  assert.deepEqual(current.tags, ['Fieldwork'])
+  assert.match(await record.locator('.repair-info').innerText(), /citation key/)
+  assert.ok(await record.getByText(newKey, { exact: true }).isVisible())
+  assert.equal(await record.evaluate((node) => node.scrollWidth > node.clientWidth + 1), false)
+  await page.screenshot({ scale: 'css', path: 'work/fix-after.png' })
+  await instance.evaluate(({ nativeTheme, BrowserWindow }) => {
+    nativeTheme.themeSource = 'light'
+    BrowserWindow.getAllWindows()[0].setSize(1310, 825)
+  })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await start()
+  await instance.evaluate(() => globalThis.finish())
+  await record.getByText('No further changes to this reference.').waitFor()
+  assert.deepEqual(await inspect(), current)
+  await page.screenshot({ scale: 'css', path: 'work/fix-repeat.png' })
+  await button('Undo correction').click()
+  await record.locator('h2').filter({ hasText: url }).waitFor()
+  const restored = await inspect()
+  assert.equal(restored.ref, key)
+  assert.equal(restored.type, 'article')
+  assert.ok(!restored.author && !restored.year && !restored.institution && !restored.shelf_repair)
+  assert.equal(await readFile(untouched, 'utf8'), other)
+  assert.equal(await readFile(join(dir, 'notes.md'), 'utf8'), 'Local notes stay here.')
+  assert.deepEqual(await readFile(join(dir, 'paper.pdf')), data)
+  assert.equal(await bar.inputValue(), draft)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Verified Fix, repeated Fix and Undo in a separate library. The draft, PDF, notes and other record were preserved.',
+  )
+} finally {
+  await instance.close()
+  await rm(root, { recursive: true, force: true })
+}

@@ -156,10 +156,8 @@ async function lookup(value, get = download) {
     return {
       ...target,
       pdf: target.url,
-      title: new URL(target.url).pathname
-        .split('/')
-        .at(-1)
-        .replace(/\.pdf$/i, ''),
+      // Keep the extension so a downloaded PDF can supply its actual title.
+      title: new URL(target.url).pathname.split('/').at(-1),
       type: 'article',
     }
   const { data, url } = await get(target.url)

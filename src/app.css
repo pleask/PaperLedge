@@ -615,6 +615,10 @@ aside {
   overflow: auto;
   overflow-wrap: anywhere;
 }
+.record-actions {
+  flex-shrink: 0;
+  gap: 18px;
+}
 .record h2 {
   margin: 10px 0 12px;
   font-size: 25px;
@@ -1769,6 +1773,7 @@ dialog::backdrop {
   }
 }
 
+.repair-status,
 .repair-info {
   display: flex;
   flex-wrap: wrap;
@@ -1778,6 +1783,20 @@ dialog::backdrop {
   font-size: 11.5px;
   color: var(--muted);
   padding-top: 10px;
+}
+.repair-status {
+  flex-wrap: nowrap;
+  color: var(--purple);
+  padding: 7px 10px;
+  background: var(--active);
+  border-radius: 7px;
+  margin-top: 8px;
+}
+.repair-status[role='alert'] {
+  color: var(--bad);
+}
+.repair-status button {
+  flex-shrink: 0;
 }
 .z-dialog .form {
   gap: 17px;

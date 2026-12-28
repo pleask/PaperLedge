@@ -707,6 +707,7 @@ async function runTest() {
       }
       await check("document.querySelector('.row strong')?.textContent==='Shared library self-test'")
       await check("!!document.querySelector('.composer textarea')")
+      await check("!!document.querySelector('.record .fix-metadata')")
       const { nativeTheme } = require('electron')
       for (const mode of ['light', 'dark', 'system']) {
         nativeTheme.themeSource = mode

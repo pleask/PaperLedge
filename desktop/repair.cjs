@@ -1,6 +1,6 @@
 'use strict'
 const { clean } = require('./library.cjs')
-const { lookup, download } = require('./import.cjs')
+const { metadataProposal } = require('./metadata.cjs')
 const { localTitle, suspect, sameTitle, placeholder } = require('./titles.cjs')
 
 // Only an explicit instruction from the user can change existing entries.
@@ -16,15 +16,6 @@ function repairIntent(text, mode = 'auto') {
     /^(?:titles|citations|references|records)$/i.test(m[3]) ||
     /folder|library|view|results/i.test(m[4] || '')
   return { many, full: !many && !/^titles?$/i.test(m[3]) }
-}
-function identifier(item) {
-  const arxiv =
-    item.doi?.match(/^10\.48550\/arxiv\.(\d{4}\.\d{4,5})(?:v\d+)?$/i)?.[1] ||
-    item.url?.match(
-      /^https:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5}(?:v\d+)?)(?:\.pdf)?(?:[?#].*)?$/i,
-    )?.[1]
-  if (arxiv) return arxiv
-  if (/^10\.\d{4,9}\/[a-z0-9.():/_;-]+$/i.test(item.doi)) return item.doi
 }
 async function respaced(agent, title, signal) {
   const answer = await agent.request({
@@ -83,70 +74,34 @@ async function prepareCandidates(candidates, { agent, signal, report = () => {} 
 async function proposal(
   lib,
   item,
-  { manual = false, full = false, agent, get = download, report = () => {}, signal } = {},
+  { manual = false, full = false, agent, get, report = () => {}, signal, request, issue } = {},
 ) {
   if ((!manual && item.manualTitle) || (item.repaired && !full)) return
-  const fields = {},
-    via = []
   const title = item.title
-  const dirty = !item.repaired?.fields.includes('title') && suspect(title)
-  if (dirty) {
+  const dirty = !item.repaired?.fields.includes('title') && suspect(title, item.url)
+  if (full) {
+    const fix = await metadataProposal(lib, item, { agent, get, report, signal, request, issue })
+    if (fix) return fix
+  } else if (dirty) {
     const file = item.pdfs.length ? await lib.pdf(item.id) : undefined
     const fix = await localTitle(item, file, lib.readPage, signal)
-    if (fix) {
-      fields.title = fix.title
-      via.push(fix.source)
-    }
-  }
-  const id = full && identifier(item)
-  if (id && (dirty || !item.year || !item.author || !item.journal)) {
-    report('Checking the publication identifier…')
-    try {
-      const found = await lookup(id, (url, limit) =>
-        get(
-          url,
-          limit,
-          signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000),
-        ),
-      )
-      if (sameTitle(found.title, fields.title || title) && !placeholder(title)) {
-        const prior = Object.keys(fields).length
-        if (dirty && !suspect(found.title) && found.title !== title) {
-          fields.title = found.title
-          via.length = 0
-        }
-        if (!item.year && /^(?:1[5-9]|20)\d{2}$/.test(found.year)) fields.year = found.year
-        if (!item.author && found.author && found.author.length <= 5000)
-          fields.author = clean(found.author, 5000)
-        if (!item.journal && found.journal) fields.journal = clean(found.journal)
-        if (Object.keys(fields).length > prior || (via.length === 0 && fields.title))
-          via.push(id.startsWith('10.') ? 'Crossref' : 'arXiv')
-      }
-    } catch {
-      signal?.throwIfAborted()
-      report('Couldn’t verify the catalogue record. Checking local evidence…')
-    }
+    if (fix) return { fields: { title: fix.title }, source: fix.source }
   }
   if (
     manual &&
     agent &&
-    !fields.title &&
     !item.repaired &&
-    !placeholder(title) &&
+    !placeholder(title, item.url) &&
     (dirty || /[a-zA-Z]{18,}/.test(title))
   ) {
     report('Checking the word breaks and capitalisation…')
     try {
       const fixed = await respaced(agent, title, signal)
-      if (fixed) {
-        fields.title = fixed
-        via.push('Title formatting with ChatGPT')
-      }
+      if (fixed) return { fields: { title: fixed }, source: 'Title formatting with ChatGPT' }
     } catch {
       signal?.throwIfAborted()
     }
   }
-  if (Object.keys(fields).length) return { fields, source: via.join(' + ') }
 }
 async function repairReferences({ lib, request, agent, report = () => {}, signal, get }) {
   const intent = repairIntent(request.text, request.mode)
@@ -156,6 +111,19 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
     request.scope === 'item' || request.scope === 'results'
       ? lib.items.filter((i) => allowed.has(i.id))
       : lib.items
+  const wand = request.fixMetadata === true
+  if (
+    wand &&
+    (!intent.full ||
+      request.scope !== 'item' ||
+      allowed.size !== 1 ||
+      !request.selected ||
+      list[0]?.id !== request.selected ||
+      !request.revision ||
+      list[0].revision !== request.revision)
+  ) {
+    throw Error('This reference changed. Refresh it before using Fix.')
+  }
   if (!list.length)
     return {
       kind: 'repair',
@@ -166,10 +134,11 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
   const selected = list.find((i) => i.id === request.selected)
   if (!intent.many && !selected) throw Error('Select a reference first.')
   const candidates = intent.many
-    ? list.filter((i) => !i.repaired && !i.manualTitle && suspect(i.title))
+    ? list.filter((i) => !i.repaired && !i.manualTitle && suspect(i.title, i.url))
     : [selected]
   const ids = []
-  let errors = 0
+  let errors = 0,
+    issue = ''
   for (const [index, item] of candidates.entries()) {
     if (signal?.aborted && ids.length) break
     signal?.throwIfAborted()
@@ -186,10 +155,22 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
         get,
         report,
         signal,
+        request,
+        issue: (message) => {
+          issue = message
+        },
       })
-      if (!suggestion) continue
+      if (!suggestion && !wand) continue
       signal?.throwIfAborted()
-      if (await lib.repair(item.id, item.revision, suggestion.fields, suggestion.source))
+      if (
+        await lib.repair(
+          item.id,
+          item.revision,
+          suggestion?.fields || {},
+          suggestion?.source || 'Citation key',
+          { metadata: intent.full },
+        )
+      )
         ids.push(item.id)
     } catch (e) {
       if (signal?.aborted && ids.length) break
@@ -203,9 +184,14 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
       ? 'Updated “' + lib.get(ids[0]).title + '”.'
       : ids.length > 1
         ? 'Updated ' + ids.length + ' references.'
-        : !intent.many && selected.repaired
-          ? 'This reference has already been corrected.'
-          : 'I couldn’t verify any corrections.'
+        : wand
+          ? issue ||
+            (selected.repaired
+              ? 'No further changes to this reference.'
+              : 'I couldn’t verify any corrections. Try adding a DOI or a PDF with a readable title page.')
+          : !intent.many && selected.repaired
+            ? 'This reference has already been corrected.'
+            : 'I couldn’t verify any corrections.'
   return {
     kind: 'repair',
     local: true,

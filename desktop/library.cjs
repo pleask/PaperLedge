@@ -6,7 +6,7 @@ const { createHash, randomUUID } = require('node:crypto')
 const YAML = require('yaml')
 const { isDeepStrictEqual } = require('node:util')
 const { readerEntries, zoteroEntries, linkedZoteroNote, pageIndex } = require('./note-entries.cjs')
-const { localTitle, sameTitle } = require('./titles.cjs')
+const { localTitle, placeholder, sameTitle } = require('./titles.cjs')
 const { paths } = require('./folders.cjs')
 const { savedText, maxCapture } = require('./archive.cjs')
 const hash = (value) => createHash('sha256').update(value).digest('hex')
@@ -93,6 +93,7 @@ function normal(data) {
     tags: tags(data.tags),
     ref: clean(data.ref, 128),
   }
+  if (typeof data.institution === 'string') out.institution = clean(data.institution)
   if (!out.title) throw Error('Enter a title.')
   if (data.url && !out.url) throw Error('Please use an http or https address without credentials.')
   if (data.doi && !out.doi) throw Error('Check the DOI. It should start with 10.')
@@ -190,18 +191,43 @@ async function atomic(file, text, base) {
     await Promise.all([f.rm(temp, { force: true }), f.rmdir(lock)])
   }
 }
-const fixFields = ['title', 'author', 'year', 'journal']
+// Only recognise the key produced by refFor on a bare URL and any collision
+// suffix added by uniqueRef. Custom citation keys must survive a correction.
+function urlKey(title, ref) {
+  const url = string(title)
+  return (
+    /^https?:\/\/\S+$/i.test(url) &&
+    !!webURL(url) &&
+    typeof ref === 'string' &&
+    ref.length <= 128 &&
+    ref.trim().replace(/-(?:[2-9]|[1-9]\d+)$/, '') === refFor({ title: url })
+  )
+}
+function originalKey(prior) {
+  return string(prior.ref) || refFor(prior)
+}
+function correctable(field, prior, value, metadata) {
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    (prior != null && (typeof prior !== 'string' || prior.length > 5000))
+  )
+    return false
+  if (field === 'title') return !!prior
+  if (field === 'type')
+    return metadata && value === 'techreport' && ['article', 'misc'].includes(prior || 'misc')
+  if (prior) return false
+  if (metadata && field === 'doi') return doi(value) === value
+  if (metadata && field === 'institution') return clean(value) === value
+  return ['author', 'year', 'journal'].includes(field)
+}
 // A portable receipt supports undo even on another Mac. Read only the
 // specific bibliographic fields the application itself can change.
-function receipt(data, after, source) {
+function receipt(data, after, source, metadata = false) {
   const before = {}
   for (const field of Object.keys(after)) {
     if (
-      !fixFields.includes(field) ||
-      typeof after[field] !== 'string' ||
-      !after[field].trim() ||
-      (data[field] != null && typeof data[field] !== 'string') ||
-      (field !== 'title' && data[field]) ||
+      !correctable(field, data[field], after[field], metadata) ||
       (field === 'author' && data.author_list)
     )
       throw Error('This reference has changed. Please refresh it.')
@@ -220,16 +246,16 @@ function lastRepair(data) {
   )
     return
   for (const [k, v] of Object.entries(value.after)) {
-    if (
-      !fixFields.includes(k) ||
-      typeof v !== 'string' ||
-      data[k] !== v ||
-      !Object.hasOwn(value.before, k)
-    )
-      return
+    if (typeof v !== 'string' || data[k] !== v || !Object.hasOwn(value.before, k)) return
     const prior = value.before[k]
-    if (prior !== null && (typeof prior !== 'string' || prior.length > 5000)) return
-    if (k === 'title' && !prior) return
+    if (k === 'ref') {
+      if (
+        !value.after.title ||
+        (prior !== null && (typeof prior !== 'string' || prior.length > 128)) ||
+        !urlKey(value.before.title, originalKey(value.before))
+      )
+        return
+    } else if (!correctable(k, prior, v, true)) return
   }
   return {
     source: clean(value.source, 120),
@@ -481,10 +507,10 @@ class Library {
     }
     return file
   }
-  async savedText(id) {
+  async savedText(id, index = 0) {
     const item = this.get(id)
-    if (!item.snapshots.length || !item.snapshotHashes.length) return ''
-    const html = await readText(await this.dir(item), item.snapshots[0], maxCapture)
+    if (!Number.isSafeInteger(index) || !item.snapshots[index] || !item.snapshotHashes.length) return ''
+    const html = await readText(await this.dir(item), item.snapshots[index], maxCapture)
     return savedText(html, item.snapshotHashes)
   }
   async snapshot(id, index = 0) {
@@ -549,12 +575,10 @@ class Library {
       }
       return { id: match.id, duplicate: true, attached, clipped, archived }
     }
-    const base = data.ref || refFor(data)
-    data.ref = uniqueRef(base, this.items)
-    const key = data.ref.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 78)
-    const relative = key + '-' + randomUUID().slice(0, 8)
+    // A first-page heading may replace a URL or filename before this new
+    // reference has ever had a citation key or a folder.
+    const base = data.ref || (!placeholder(data.title, data.url) && refFor(data))
     const stage = path.join(this.root, '.adding-' + randomUUID())
-    const final = path.join(this.root, relative)
     await f.mkdir(stage)
     try {
       data.papis_id = randomUUID().replaceAll('-', '')
@@ -601,6 +625,10 @@ class Library {
           data.title = fix.title
         }
       }
+      data.ref = uniqueRef(base || refFor(data), this.items)
+      const key = data.ref.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 78)
+      const relative = key + '-' + randomUUID().slice(0, 8)
+      const final = path.join(this.root, relative)
       for (const k of Object.keys(data)) if (!data[k] || data[k].length === 0) delete data[k]
       const yaml = YAML.stringify(data, yamlOptions)
       await f.writeFile(path.join(stage, 'info.yaml'), yaml, { flag: 'wx' })
@@ -643,12 +671,26 @@ class Library {
       if (!doc.has('ref')) doc.set('ref', data.ref)
     })
   }
-  async repair(id, revision, after, source) {
+  async repair(id, revision, fields, source, { metadata = false } = {}) {
     const item = this.get(id)
-    if (!Object.keys(after).length || item.repaired?.fields.some((k) => Object.hasOwn(after, k)))
+    const replaceKey =
+      metadata &&
+      urlKey(item.repaired?.original || item.title, item.ref) &&
+      !webURL(fields.title || item.title)
+    if (
+      (!Object.keys(fields).length && !replaceKey) ||
+      item.repaired?.fields.some((k) => Object.hasOwn(fields, k))
+    )
       return false
+    if (replaceKey) await this.load()
     await this.change(item, revision, (doc, data) => {
-      const change = receipt(data, after, source)
+      const change = receipt(data, { ...fields }, source, metadata)
+      // Derive the replacement here. Neither model output nor a document
+      // can supply a citation key through the repair API.
+      if (replaceKey) {
+        change.before.ref = data.ref ?? null
+        change.after.ref = uniqueRef(refFor({ ...item, ...fields }), this.items)
+      }
       if (item.repaired) {
         for (const k of item.repaired.fields) {
           change.before[k] = data.shelf_repair.before[k]
@@ -657,17 +699,23 @@ class Library {
         change.source = [item.repaired.source, source].filter(Boolean).join(' + ')
       }
       doc.set('shelf_repair', change)
-      for (const [field, value] of Object.entries(after)) doc.set(field, value)
-      // Preserve even a citation key that used to be derived from a bad title.
+      for (const [field, value] of Object.entries(change.after)) doc.set(field, value)
       if (!doc.has('ref')) doc.set('ref', item.ref)
     })
     return true
   }
   async undoRepair(id, revision) {
     const item = this.get(id)
+    if (item.repaired?.fields.includes('ref')) await this.load()
     await this.change(item, revision, (doc, data) => {
       const repair = lastRepair(data)
       if (!repair) throw Error('The repaired fields have changed. Refresh before undoing.')
+      if (repair.fields.includes('ref')) {
+        const prior = data.shelf_repair.before
+        const key = originalKey(prior)
+        if (uniqueRef(key, this.items) !== key)
+          throw Error('Another reference now uses the original citation key.')
+      }
       for (const k of repair.fields) {
         const prior = data.shelf_repair.before[k]
         if (prior === null) doc.delete(k)

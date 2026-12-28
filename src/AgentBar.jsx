@@ -211,6 +211,7 @@ const AgentBar = forwardRef(function AgentBar(
     view: navigate,
     applied,
     onRepaired,
+    onFixStatus,
     note,
     review,
     save,
@@ -232,7 +233,7 @@ const AgentBar = forwardRef(function AgentBar(
     thread = useRef(),
     last = useRef(),
     dock = useRef(),
-    running = useRef(false),
+    running = useRef(null),
     alive = useRef(true),
     pending = useRef('')
   const active = state.locations.find((l) => l.root === state.active)
@@ -265,9 +266,7 @@ const AgentBar = forwardRef(function AgentBar(
   }
   useEffect(() => {
     alive.current = true
-    const off = window.shelf.on('progress', (message) => {
-      if (running.current) wait(message)
-    })
+    const off = window.shelf.on('progress', (message) => running.current?.(message))
     const leave = (e) => {
       if (!dock.current?.contains(e.target)) menu(false)
     }
@@ -303,6 +302,47 @@ const AgentBar = forwardRef(function AgentBar(
     include(false)
     setScope('auto')
     compose('')
+  }
+  // The inspector and composer share the same command slot and Stop button.
+  async function request(payload, prompt, initial, progress) {
+    pending.current = prompt
+    running.current = (message) => {
+      wait(message)
+      progress?.(message)
+    }
+    running.current(initial)
+    try {
+      return await api('command', state.libraryId, payload)
+    } finally {
+      running.current = null
+      if (alive.current) wait('')
+    }
+  }
+  async function fixMetadata(item, pdfIndex, snapshotIndex) {
+    if (running.current || saving) return notify('Finish the current request first.')
+    const { libraryId } = state
+    const { id, revision } = item
+    const status = (message, kind = 'pending') => onFixStatus({ libraryId, id, revision, message, kind })
+    const payload = {
+      text: 'Fix metadata',
+      mode: 'auto',
+      scope: 'item',
+      ids: [id],
+      selected: id,
+      fixMetadata: true,
+      revision,
+      pdfIndex,
+      snapshotIndex,
+    }
+    try {
+      const result = await request(payload, 'Fix metadata', 'Checking metadata…', status)
+      if (!alive.current) return
+      onRepaired(result.state)
+      if (result.ids.includes(id)) onFixStatus(null)
+      else status(result.message, 'unchanged')
+    } catch (e) {
+      if (alive.current) status(e.message, e.message === 'Stopped.' ? 'unchanged' : 'error')
+    }
   }
   async function run(text, mode = 'auto', keepDraft = false) {
     const user = text.trim()
@@ -421,12 +461,11 @@ const AgentBar = forwardRef(function AgentBar(
           }
     // Label the button-initiated lookup without changing the query sent on retries.
     const prompt = mode === 'web' ? 'Search online for “' + user + '”' : user
-    pending.current = prompt
-    running.current = true
-    wait(mode === 'web' ? 'Searching online…' : 'Working…')
     expand(true)
     try {
-      const result = { ...(await api('command', state.libraryId, payload)) }
+      const result = {
+        ...(await request(payload, prompt, mode === 'web' ? 'Searching online…' : 'Working…')),
+      }
       if (!alive.current) return
       if (result.kind === 'repair') {
         const { state: next, ...resultOnly } = result
@@ -458,13 +497,11 @@ const AgentBar = forwardRef(function AgentBar(
       addTurn(user, result, prompt)
     } catch (e) {
       if (alive.current) addTurn(user, { kind: 'error', error: e.message }, prompt)
-    } finally {
-      running.current = false
-      if (alive.current) wait('')
     }
   }
   useImperativeHandle(ref, () => ({
     compose,
+    fixMetadata,
     files: showFiles,
     find: (text) => compose(text, true),
     web: (text) => run(text, 'web', true),

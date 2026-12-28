@@ -57,6 +57,7 @@ function App() {
     [sort, order] = useState('recent'),
     [modal, show] = useState(null),
     [panel, tab] = useState('Details'),
+    [fixStatus, setFixStatus] = useState(null),
     [toast, tell] = useState(''),
     [busy, wait] = useState(''),
     [dirty, setDirty] = useState(false),
@@ -278,6 +279,7 @@ function App() {
       window.removeEventListener('beforeunload', quit)
     }
   }, [])
+  useEffect(() => setFixStatus(null), [s?.libraryId])
   useEffect(() => {
     if (s && !modal && s.active && !dirty) incoming()
   }, [s?.active, modal, dirty])
@@ -750,6 +752,8 @@ function App() {
                     state={s}
                     perform={perform}
                     edit={() => showEditor(it)}
+                    fix={(pdf, snapshot) => assistant.current?.fixMetadata(it, pdf, snapshot)}
+                    fixStatus={fixStatus?.libraryId === s.libraryId ? fixStatus : null}
                     onState={set}
                     notify={notify}
                     filter={(name) => filter(0, name)}
@@ -773,6 +777,7 @@ function App() {
           onCheck={checkLibrary}
           applied={() => tell('')}
           onRepaired={set}
+          onFixStatus={setFixStatus}
           note={(...args) => actions.current.note(...args)}
           apply={(...args) => actions.current.applyResults(...args)}
           view={(...args) => actions.current.navigate(...args)}

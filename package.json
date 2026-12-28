@@ -1,7 +1,7 @@
 {
   "name": "paperledge",
   "productName": "PaperLedge",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": true,
   "description": "A folder-based Papis library, reading assistant and Safari clipper for Mac.",
   "main": "desktop/main.cjs",
@@ -10,7 +10,7 @@
     "start": "npm run build && electron .",
     "build": "node tools/build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:ui": "node tests/ui.mjs && node tests/browsing.mjs && node tests/agent-search-ui.mjs && node tests/zotero-ui.mjs",
+    "test:ui": "node tests/ui.mjs && node tests/browsing.mjs && node tests/fix-ui.mjs && node tests/agent-search-ui.mjs && node tests/zotero-ui.mjs",
     "package": "npm run build && node tools/package.mjs",
     "format": "prettier --write .",
     "test:papis": "node tests/papis.mjs",

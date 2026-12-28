@@ -308,6 +308,7 @@ export function Editor({ initial, onDone, close, state }) {
     ...initial,
     tags: Array.isArray(initial.tags) ? initial.tags.join(', ') : initial.tags || '',
   })
+  const report = draft.type === 'techreport'
   const [identifier, setIdentifier] = useState(initial.doi || initial.url || '')
   const [dl, setDL] = useState(!!initial.pdf && !initial.token),
     [keep, setKeep] = useState(
@@ -509,8 +510,12 @@ export function Editor({ initial, onDone, close, state }) {
             {field('Tags', 'tags', { placeholder: 'Comma-separated, e.g. Methods, To read' })}
             <div className="fields two">
               {field('DOI', 'doi')}
-              {field('Journal or venue', 'journal')}
+              {report ? field('Institution', 'institution') : field('Journal or venue', 'journal')}
             </div>
+            {report && (initial.journal || draft.journal) && field('Journal or venue', 'journal')}
+            {!report &&
+              (initial.institution || draft.institution) &&
+              field('Institution', 'institution')}
             {field('Source URL', 'url', { placeholder: 'https://…' })}
             {!editing && draft.pdf && !draft.token && (
               <label className="check">

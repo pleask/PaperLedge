@@ -10,11 +10,16 @@ import {
   Paperclip,
   Pencil,
   Plus,
+  WandSparkles,
 } from 'lucide-react'
 import { api, Spin, readerName } from './forms.jsx'
-export function Record({ it, state, perform, edit, onState, notify, filter }) {
+export function Record({ it, state, perform, edit, fix, fixStatus, onState, notify, filter }) {
   const [file, setFile] = useState(0)
   const [snapshot, setSnapshot] = useState(0)
+  const status = fixStatus?.id === it.id && fixStatus.revision === it.revision ? fixStatus : null
+  const fixing = status?.kind === 'pending'
+  const type = it.type === 'misc' && it.url ? 'Web page' : it.type === 'techreport' ? 'Report' : it.type
+  const publication = [...new Set([it.journal, it.institution, it.year].filter(Boolean))]
   const openSnapshot = () => perform(() => api('snapshot', state.libraryId, it.id, snapshot))
   const copy = async (mode) =>
     perform(async () => {
@@ -25,14 +30,39 @@ export function Record({ it, state, perform, edit, onState, notify, filter }) {
   return (
     <div className="record section">
       <div className="line between">
-        <span className="eyebrow">{it.type === 'misc' && it.url ? 'Web page' : it.type}</span>
-        <button className="text-button" onClick={edit}>
-          <Pencil /> Edit
-        </button>
+        <span className="eyebrow">{type}</span>
+        <div className="line record-actions">
+          <button
+            className="text-button fix-metadata"
+            title="Fix metadata using the PDF’s first page or source details. When signed in, ChatGPT can check these excerpts. Citation keys generated from a URL may also change."
+            onClick={() => fix(file, snapshot)}
+            disabled={fixStatus?.kind === 'pending'}
+            aria-busy={fixing}
+          >
+            {fixing ? <Spin /> : <WandSparkles />} Fix
+          </button>
+          <button className="text-button" onClick={edit} disabled={fixing}>
+            <Pencil /> Edit
+          </button>
+        </div>
       </div>
+      {status && (
+        <div className="repair-status" role={status.kind === 'error' ? 'alert' : 'status'}>
+          <span>{status.message}</span>
+          {fixing && (
+            <button
+              className="text-button"
+              aria-label="Stop metadata fix"
+              onClick={() => perform(() => api('cancel'))}
+            >
+              Stop
+            </button>
+          )}
+        </div>
+      )}
       <h2>{it.title}</h2>
       {it.author && <p className="byline">{it.author.replaceAll(' and ', ', ')}</p>}
-      <p className="muted">{[it.journal, it.year].filter(Boolean).join(' · ')}</p>
+      <p className="muted">{publication.join(' · ')}</p>
       {!!it.tags.length && (
         <div className="tags">
           {it.tags.map((t) => (
@@ -43,7 +73,12 @@ export function Record({ it, state, perform, edit, onState, notify, filter }) {
         </div>
       )}
       {it.pdfs.length > 1 && (
-        <select aria-label="Choose PDF" value={file} onChange={(e) => setFile(+e.target.value)}>
+        <select
+          aria-label="Choose PDF"
+          disabled={fixing}
+          value={file}
+          onChange={(e) => setFile(+e.target.value)}
+        >
           {it.pdfs.map((pdf, i) => (
             <option key={i} value={i}>
               {pdf}
@@ -54,6 +89,7 @@ export function Record({ it, state, perform, edit, onState, notify, filter }) {
       {it.snapshots.length > 1 && (
         <select
           aria-label="Choose snapshot"
+          disabled={fixing}
           value={snapshot}
           onChange={(e) => setSnapshot(+e.target.value)}
         >
@@ -126,6 +162,7 @@ export function Record({ it, state, perform, edit, onState, notify, filter }) {
       <div className="line files">
         <button
           className="text-button"
+          disabled={fixing}
           onClick={() =>
             perform(async () => onState(await api('attach', state.libraryId, it.id, it.revision)))
           }
@@ -139,6 +176,32 @@ export function Record({ it, state, perform, edit, onState, notify, filter }) {
           <FolderOpen /> Show in Finder
         </button>
       </div>
+      {it.repaired && (
+        <div className="repair-info" role="status">
+          <span>
+            Updated{' '}
+            {it.repaired.fields
+              .map((key) => (key === 'ref' ? 'citation key' : key === 'doi' ? 'DOI' : key))
+              .join(', ')}{' '}
+            · {it.repaired.source}
+          </span>
+          <button
+            className="text-button"
+            disabled={fixing}
+            title={
+              it.repaired.original ? 'Restore “' + it.repaired.original + '”' : 'Restore previous fields'
+            }
+            onClick={() =>
+              perform(async () => {
+                onState(await api('undoRepair', state.libraryId, it.id, it.revision))
+                notify('Restored the original reference')
+              })
+            }
+          >
+            Undo correction
+          </button>
+        </div>
+      )}
       <div className="block citation">
         <span className="eyebrow">Citation</span>
         <div className="line between">
@@ -174,29 +237,6 @@ export function Record({ it, state, perform, edit, onState, notify, filter }) {
           <b>Folder</b>
           {it.relative}
         </p>
-        {it.repaired && (
-          <div className="repair-info">
-            <span>
-              Updated {it.repaired.fields.join(', ')} · {it.repaired.source}
-            </span>
-            <button
-              className="text-button"
-              title={
-                it.repaired.original
-                  ? 'Restore “' + it.repaired.original + '”'
-                  : 'Restore previous fields'
-              }
-              onClick={() =>
-                perform(async () => {
-                  onState(await api('undoRepair', state.libraryId, it.id, it.revision))
-                  notify('Restored the original reference')
-                })
-              }
-            >
-              Undo correction
-            </button>
-          </div>
-        )}
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 'use strict'
 // Keep automatic fixes narrow. A title printed in small capitals is often
 // extracted without spaces. Recover boundaries from the paper before
-// changing case. A catalogue, PDF or language model may not add new words.
+// changing case. A replacement title needs evidence in the PDF itself.
 const inline = (s) => (typeof s === 'string' ? s.replace(/\s+/gu, ' ').trim() : '')
 const key = (s) => inline(s).normalize('NFKC').toLowerCase().replace(/\s+/gu, '')
 const sameTitle = (a, b) => !!key(a) && key(a) === key(b)
@@ -16,13 +16,21 @@ const special = new Map(
 )
 const banners =
   /^(?:NBER WORKING PAPER SERIES|WORKING PAPER SERIES|PREPRINT|UNTITLED|TITLE|PAPER|DOCUMENT|DOWNLOAD|FULLTEXT|ABSTRACT|MICROSOFT WORD)$/i
-const placeholder = (s) =>
-  banners.test(s) || /^(?:[a-z\d_.-]+\.)?pdf$|^\d{4}\.\d{4,5}(?:v\d+)?(?:\.pdf)?$/i.test(s)
-function suspect(title) {
+function placeholder(s, url) {
+  if (banners.test(s) || /^(?:https?:\/\/\S+|(?:\S+\.)?pdf|\d{4}\.\d{4,5}(?:v\d+)?)$/i.test(s))
+    return true
+  // Earlier direct PDF lookups dropped the extension. Only recognise a
+  // filename-like slug when it matches the linked PDF's basename exactly.
+  if (!url || /\s/.test(s) || !/[-_.%].*[-_.%]/.test(s)) return false
+  const link = URL.parse(url)
+  const file = link?.pathname.split('/').at(-1)
+  return !!file && /^https?:$/.test(link.protocol) && /\.pdf$/i.test(file) && file.slice(0, -4) === s
+}
+function suspect(title, url) {
   const s = inline(title)
   return (
     s.length <= 700 &&
-    (placeholder(s) ||
+    (placeholder(s, url) ||
       (upper(s) && s.length >= 12 && /[A-Z]{4,}/.test(s) && /[ ,:-]/.test(s)) ||
       /[A-Za-z],[A-Za-z]/.test(s) ||
       /[A-Z]{16,}/.test(s))
@@ -125,10 +133,18 @@ function paperTitle(item, document = {}) {
       return { title: titleCase(candidate), source: 'PDF title and byline' }
     return
   }
-  if (placeholder(original)) {
-    if (pdf.length >= 12 && pdf.length <= 360 && !placeholder(pdf) && paperLine(pdf, lines))
-      return { title: titleCase(pdf), source: 'PDF title and first page' }
+  if (placeholder(original, item.url)) {
     const heading = prominentHeading(document)
+    // An embedded title can be a byline or a section name printed further
+    // down the page. Prefer the opening heading when the two conflict.
+    if (
+      pdf.length >= 12 &&
+      pdf.length <= 360 &&
+      !placeholder(pdf, item.url) &&
+      (!heading || key(pdf).includes(key(heading))) &&
+      paperLine(pdf, lines)
+    )
+      return { title: titleCase(pdf), source: 'PDF title and first page' }
     if (heading && heading !== original) return { title: heading, source: 'PDF heading' }
     return
   }
@@ -147,7 +163,7 @@ function paperTitle(item, document = {}) {
   if (text && text !== original && sameTitle(text, original)) return { title: text, source }
 }
 async function localTitle(item, file, readPage, signal) {
-  if (!suspect(item.title)) return
+  if (!suspect(item.title, item.url)) return
   let doc
   if (file && readPage) {
     try {
