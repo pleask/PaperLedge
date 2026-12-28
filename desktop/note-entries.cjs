@@ -14,14 +14,17 @@ const colours = new Map([
 ])
 
 function readerEntries({ rows, author, owner, document, sha256 }) {
+  // Keep the original location for identity checks and legacy notes. A web
+  // snapshot reflows, so the old print page is never a display label.
+  const snapshot = /\.html?$/i.test(document)
   return rows.map((n) => {
     const page = n.to.page
     const entry = {
       author,
       document,
       quote: n.quote,
-      text: n.text || (n.quote ? '' : label(n.to.label)),
-      pageLabel: String(page + 1),
+      text: n.text || (snapshot || n.quote ? '' : label(n.to.label)),
+      pageLabel: snapshot ? '' : String(page + 1),
       colour: colours.get(n.colour),
     }
     if (Number.isSafeInteger(n.created) && n.created > 0 && n.created < 8640000000000000)

@@ -35,6 +35,8 @@ Click **Review in PaperLedge** and wait for the transfer to finish. In **Save fr
 
 In **Details**, **Source** opens the live site. **Open snapshot** requires [PaperPane](https://github.com/pleask/PaperPane) 0.7 or later. If you save a changed snapshot to the same reference, you can choose between versions.
 
+PaperLedge saves the offline copy as HTML. In PaperPane 0.8 or later the text reflows as you resize the window. Links to sections, figures and footnotes within the saved page work offline when their destinations were captured. Earlier snapshots open in this view too. If a link or image was missing from the original capture, save the page again to include it.
+
 **Using an older reader?** Tick **Include page text** in Safari before you send the article. You can then read the Markdown copy in PaperLedge’s **Notes** tab, even when you’re offline.
 
 ## If something goes wrong

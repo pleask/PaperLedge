@@ -47,6 +47,55 @@ test('untrusted clips are reduced to safe semantic HTML with no script, form dat
     parseClipFile(JSON.stringify({ format: 'paperledge/1', address, snapshot: { html: 1 } })),
   )
 })
+test('in-page links follow the clipped article without reusing page-defined IDs and names', async () => {
+  const { html } = await prepareSnapshot(
+    {
+      html: `<main>
+      <a href="#__proto__">Figure</a>
+      <a href="#n%C2%BA%201">Note</a>
+      <a href="/story#ratio%">Ratio</a>
+      <a href="https://example.org/story#old">Original</a>
+      <a href="#top">Up</a>
+      <a href="https://elsewhere.org/story#old">Other article</a>
+      <figure id="__proto__"><figcaption>Chart</figcaption></figure>
+      <a name="nº 1"></a><p>Note body</p>
+      <p id="ratio%">Ratio body</p>
+      <a name="old"></a><h2 id="old">Original target</h2>
+      <p id="old">Duplicate</p><p id="location">Unused</p>
+    </main>`,
+    },
+    { ...page, url: page.url + '#already-here' },
+  )
+  assert.match(html, /<figure id="paperledge-1"><figcaption>Chart/)
+  assert.match(html, /<a id="paperledge-2"><\/a><p>Note body/)
+  assert.match(html, /<p id="paperledge-3">Ratio body/)
+  assert.match(html, /<h2 id="paperledge-4">Original target/)
+  assert.equal((html.match(/ id="/g) || []).length, 4)
+  for (let n = 1; n <= 4; n++) assert.ok(html.includes('href="#paperledge-' + n + '"'))
+  assert.match(html, /href="#"/)
+  assert.match(html, /href="https:\/\/elsewhere.org\/story#old"/)
+  assert.doesNotMatch(html, /__proto__|id="location"|<a name=/)
+})
+test('archive retains numbered lists, figure structure and formatted maths with no duplicate TeX', async () => {
+  const result = await prepareSnapshot(
+    {
+      html: `<section lang="pt-BR" dir="rtl">
+      <ol type="I" reversed start="12"><li value="-5">Step</li></ol>
+      <math display="block"><semantics><mfrac><mi>m</mi><mi>n</mi></mfrac><annotation encoding="application/x-tex">Duplicate</annotation></semantics></math>
+      <a href="#chart">See chart</a><img id="chart" src="data:image/png;base64,${image.toString('base64')}" alt="Chart">
+      <ol type="invalid" start="invalid"><li value="invalid">Another</li></ol>
+      <math display="invalid"><mi>x</mi></math>
+      <div value="invalid" type="invalid" reversed></div>
+    </section>`,
+    },
+    page,
+  )
+  assert.match(result.html, /<section lang="pt-BR" dir="rtl">/)
+  assert.match(result.html, /<ol start="12" reversed type="I"><li value="-5">Step/)
+  assert.match(result.html, /<math display="block"><mfrac><mi>m<\/mi><mi>n<\/mi><\/mfrac><\/math>/)
+  assert.match(result.html, /<span id="paperledge-1"><\/span><img src="data:image\/png;base64,/)
+  assert.doesNotMatch(result.html, /invalid|Duplicate|annotation/)
+})
 test('repeated capture preserves the first HTML and its notes, deduplicating the same article', async (t) => {
   const lib = await root(t)
   const archive = (html) => prepareSnapshot({ html }, page)
@@ -101,7 +150,8 @@ test('a shared PaperPane comment appears in Notes, and reaches the assistant onl
   await lib.load()
   const other = (await lib.notes(id)).find((n) => n.label)
   assert.match(other.label, /PaperPane · Iris/)
-  assert.match(other.text, /p\. 2/)
+  assert.match(other.text, /Snapshot/)
+  assert.doesNotMatch(other.text, /p\. 2/)
   assert.doesNotMatch(other.text, /deleted/)
   assert.deepEqual(await lib.notes(id, true), [])
   let last

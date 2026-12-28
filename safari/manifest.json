@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Save to PaperLedge",
   "description": "Collect a paper, web page or selection in a folder you choose.",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "icons": { "48": "icon48.png", "96": "icon96.png", "128": "icon128.png" },
   "action": {
     "default_title": "Save to PaperLedge",

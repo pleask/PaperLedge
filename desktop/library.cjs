@@ -786,12 +786,13 @@ class Library {
         if (!failed) {
           if (!rows.length) continue
           const label = ['PaperPane', author, document].filter(Boolean).join(' · ')
+          const snapshot = /\.html?$/i.test(document)
           const text = rows
             .map((n) =>
               [
-                'p. ' + (n.to.page + 1),
+                snapshot ? 'Snapshot' : 'p. ' + (n.to.page + 1),
                 n.quote && '“' + n.quote + '”',
-                n.text || (!n.quote && clean(n.to.label)),
+                n.text || (!snapshot && !n.quote && clean(n.to.label)),
               ]
                 .filter(Boolean)
                 .join('\n'),

@@ -63,8 +63,20 @@ try {
     JSON.stringify({ locations: [root], profile: { name: 'Reader One' } }),
   )
   await notify(reader, file)
-  const text = page.locator('.mainview .textLayer span').filter({ hasText: 'Some text' }).first()
+  const article = page.locator('.mainview.web-view[data-ready=true] .web-content')
+  const text = article.getByText('Some text', { exact: true })
   await text.waitFor()
+  await article.getByRole('heading', { name: 'Headline' }).waitFor()
+  const image = article.getByRole('img', { name: 'Picture' })
+  await image.waitFor()
+  assert.ok(
+    await image.evaluate(async (el) => {
+      await el.decode()
+      return el.src.startsWith('data:image/png;base64,') && el.naturalWidth > 0
+    }),
+    'The Safari snapshot decodes the embedded image while offline',
+  )
+  assert.equal(await page.locator('.mainview .textLayer, .mainview canvas').count(), 0)
   await text.evaluate((el) => {
     const range = document.createRange()
     range.selectNodeContents(el)
@@ -104,7 +116,14 @@ try {
   await page.locator('.note-done').click()
   await page.locator('.mainview .note-ink').first().waitFor()
   await page.reload()
+  await text.waitFor()
   await page.locator('.mainview .note-ink').first().waitFor()
+  const selection = await text.boundingBox()
+  const ink = await page.locator('.mainview .note-ink').first().boundingBox()
+  assert.ok(
+    ink && selection && ink.y + ink.height >= selection.y && ink.y <= selection.y + selection.height,
+    'The saved highlight covers the article text after reopening',
+  )
   assert.equal(await page.locator('.mainview .note-pin').count(), 1)
   await page.locator('.mainview .note-pin').click()
   await editor.fill('An edited note')

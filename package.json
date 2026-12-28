@@ -1,7 +1,7 @@
 {
   "name": "paperledge",
   "productName": "PaperLedge",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "description": "A folder-based Papis library, reading assistant and Safari clipper for Mac.",
   "main": "desktop/main.cjs",

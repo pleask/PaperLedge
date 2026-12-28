@@ -11,10 +11,13 @@ function previewText(item, records) {
   if (!first) return { label: 'Notes', text: 'No note text available.' }
   if (first.entries?.length) {
     const mark = first.entries.find((n) => n.text || n.quote) || first.entries[0]
+    const location = /\.html?$/i.test(mark.document)
+      ? 'Snapshot'
+      : mark.pageLabel
+        ? 'p. ' + mark.pageLabel
+        : ''
     return {
-      label: [mark.author || 'Annotation', mark.pageLabel ? 'p. ' + mark.pageLabel : '']
-        .filter(Boolean)
-        .join(' · '),
+      label: [mark.author || 'Annotation', location].filter(Boolean).join(' · '),
       quote: mark.quote?.slice(0, 460),
       text: (mark.text || (mark.quote ? '' : 'Note marker')).slice(0, 750),
     }

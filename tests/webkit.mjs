@@ -33,7 +33,7 @@ try {
     {
       url: 'https://example.org/blog',
       archive: true,
-      html: '<title>Web text</title><script type="application/ld+json">{"@type":"BlogPosting","author":{"name":"Sam Example"}}</script><nav>Skip this</nav><main><h1>Headline</h1><p>Some text</p><img width="90" height="40" alt="Picture" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="><form><input value="TestPrivateInput"></form><aside><p>Ignore this</p></aside><p hidden>Not here</p></main>',
+      html: '<title>Web text</title><script type="application/ld+json">{"@type":"BlogPosting","author":{"name":"Sam Example"}}</script><nav>Skip this</nav><main><h1>Headline</h1><p>Some text</p><a href="#fig%201">See figure</a><a href="#end">Note</a><figure id="fig 1"><img width="90" height="40" alt="Picture" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="><figcaption>Chart</figcaption></figure><ol reversed type="A" start="5"><li value="2"><a name="end"></a>Note text</li></ol><math display="block"><mi>x</mi></math><form><input value="TestPrivateInput"></form><aside><p>Ignore this</p></aside><p hidden>Not here</p></main>',
       title: 'Web text',
       text: '',
       by: 'Sam Example',
@@ -132,6 +132,12 @@ try {
       if (c.multi) assert.match(archived.html, /Last cell/)
       else {
         assert.match(archived.html, /data:image\/png;base64,/)
+        assert.match(archived.html, /href="#paperledge-1"/)
+        assert.match(archived.html, /<figure id="paperledge-1">/)
+        assert.match(archived.html, /href="#paperledge-2"/)
+        assert.match(archived.html, /<a id="paperledge-2">/)
+        assert.match(archived.html, /<ol start="5" reversed type="A"><li value="2">/)
+        assert.match(archived.html, /<math display="block"><mi>x<\/mi><\/math>/)
         await writeFile('work/webkit-snapshot.shelfclip', raw)
         await writeFile('work/webkit-message.json', JSON.stringify(parts))
       }

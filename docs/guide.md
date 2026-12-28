@@ -81,7 +81,7 @@ For large libraries, PaperLedge can shortlist up to 120 records and read passage
 
 Open **Notes** on a reference to read its formatted notes and annotations. Click **Edit note** to change your own Markdown. The text files stay in the library, so other readers can still use them.
 
-With PaperLedge 0.5.3 and PaperPane 0.7.3 or later, click the **page number** beside a Zotero or shared PaperPane annotation. PaperPane opens the original document and marks the comment or highlight. A printed label such as “iv” can correspond to a different PDF page. PaperLedge uses the annotation’s saved position. **Snapshot** takes you to the comment in a saved webpage.
+With PaperLedge 0.5.3 and PaperPane 0.7.3 or later, click the **page number** beside a Zotero or shared PaperPane annotation. PaperPane opens the original document and marks the comment or highlight. A printed label such as “iv” can correspond to a different PDF page. PaperLedge uses the annotation’s saved position. **Snapshot** takes you to the comment in a saved webpage. With PaperPane 0.8 or later, the article fits the window as you resize it. Following a link to an open document switches to its tab and brings the passage into view.
 
 To add a link of your own, select words in the note editor, choose **Link page** and enter the page number shown in the PDF reader. If there are several PDFs, choose the attachment too. Click **Insert**, then **Save note**. With no text selected, the page number becomes the link. A link such as `[Table 2](paper.pdf#page=6)` works when the note and attachment move together.
 

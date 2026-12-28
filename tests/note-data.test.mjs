@@ -299,3 +299,78 @@ test('ambiguous attachment records and invalid locations never invent destinatio
   archive.attachments.push({ ...archive.attachments[0] })
   assert.equal((await refresh()).entries, undefined)
 })
+
+test('shared HTML notes link by annotation ID without displaying old print page numbers', async (t) => {
+  const root = await temporary(t)
+  const owner = 'a'.repeat(24)
+  const files = ['snapshot.html', 'Article.HTM']
+  await fs.writeFile(join(root, 'info.yaml'), JSON.stringify({ title: 'Saved articles', files }))
+  const lib = new Library(root, profile)
+  for (const document of files) {
+    const file = join(root, document)
+    const html = '<main>Reading ' + document + '</main>'
+    const notes = [0, 7].map((page) => ({
+      id: '00112233-4455-6677-8899-aabbccddeef' + page,
+      created: 1704110400000,
+      updated: 1704110400000,
+      to: {
+        kind: 'passage',
+        page,
+        y: 0.45,
+        label: 'Passage · p. ' + (page + 1),
+        ...(page === 0 && { layout: 'html' }),
+      },
+      text: page === 0 ? 'Discuss this' : '',
+      quote: page === 0 ? 'Reading' : document,
+      colour: 'Lilac',
+    }))
+    const empty = {
+      ...notes[0],
+      id: '00112233-4455-6677-8899-aabbccddeef1',
+      text: '',
+      quote: '',
+      to: { kind: 'page', layout: 'html', page: 0, y: 0.9, label: 'Page 1' },
+    }
+    await fs.writeFile(file, html)
+    await fs.writeFile(
+      file + '.paperpane-' + owner + '.json',
+      JSON.stringify({
+        format: 'paperpane/1',
+        owner,
+        author: 'Iris',
+        sha256: hash(html),
+        notes: [...notes, empty],
+      }),
+    )
+  }
+  const [{ id }] = await lib.load()
+  const comments = (await lib.notes(id)).filter((n) => n.entries)
+  assert.equal(comments.length, 2)
+  const plain = await lib.notes(id, false, { enrich: false })
+  for (const { entries, text, name } of comments) {
+    const { document } = entries[0]
+    const file = join(root, document)
+    assert.equal(plain.find((n) => n.name === name).text, text)
+    assert.equal(text.split('Snapshot').length - 1, 3)
+    assert.doesNotMatch(text, /(?:Page|p\.) \d/)
+    assert.ok(entries.every((n) => !n.pageLabel))
+    assert.equal(entries[0].text, 'Discuss this')
+    assert.equal(entries[1].text, '')
+    assert.equal(entries[2].quote, document)
+    for (const [index, page] of [
+      [0, 0],
+      [2, 7],
+    ]) {
+      const target = entries[index].target
+      assert.deepEqual(await lib.noteDestination(id, name, index, target), {
+        file,
+        sha256: hash(await fs.readFile(file)),
+        page,
+        annotation: { kind: 'folder', owner, key: '00112233-4455-6677-8899-aabbccddeef' + page },
+      })
+    }
+    await assert.rejects(lib.notePageDestination(id, document, 0))
+    await fs.appendFile(file, '<p>Revised</p>')
+    await assert.rejects(lib.noteDestination(id, name, 2, entries[2].target), /changed/)
+  }
+})

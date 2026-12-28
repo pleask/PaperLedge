@@ -15,7 +15,7 @@
       : main || document.body
   if (!root || !/(html|xml)/i.test(document.contentType)) return null
   const skip = new Set(
-    'script style link meta base template iframe embed object video audio source track form select option textarea input button noscript nav aside footer canvas applet frame frameset'.split(
+    'script style link meta base template iframe embed object video audio source track form select option textarea input button noscript nav aside footer canvas applet frame frameset annotation annotation-xml'.split(
       ' ',
     ),
   )
@@ -24,6 +24,12 @@
       ' ',
     ),
   )
+  // Preserve only the links that actually point into the clipped article.
+  // Generated targets keep site-provided names out of the capture document.
+  const ids = new Map()
+  const names = new Map()
+  const links = []
+  const local = before.split('#', 1)[0] + '#'
   const images = []
   let missed = 0,
     count = 0,
@@ -59,6 +65,7 @@
       const place = doc.createElement('img')
       place.alt = node.getAttribute('alt') || node.getAttribute('aria-label') || ''
       place.setAttribute('width', String(Math.round(size.width)))
+      if (node.id && !ids.has(node.id)) ids.set(node.id, place)
       parent.append(place)
       if (images.length < 120) images.push({ node, place })
       else {
@@ -70,8 +77,18 @@
     let next = parent
     if (tags.has(tag)) {
       next = doc.createElement(tag)
-      if (tag === 'a' && /^https?:\/\//i.test(node.href || '')) next.setAttribute('href', node.href)
-      for (const attr of ['rowspan', 'colspan', 'lang', 'dir', 'start'])
+      if (node.id && !ids.has(node.id)) ids.set(node.id, next)
+      if (tag === 'a' && node.name && !names.has(node.name)) names.set(node.name, next)
+      if (tag === 'a' && /^https?:\/\//i.test(node.href || '')) {
+        next.setAttribute('href', node.href)
+        if (node.href.startsWith(local)) links.push(next)
+      }
+      const attributes = ['lang', 'dir']
+      if (tag === 'td' || tag === 'th') attributes.push('rowspan', 'colspan')
+      if (tag === 'ol') attributes.push('start', 'type', 'reversed')
+      if (tag === 'li') attributes.push('value')
+      if (tag === 'math') attributes.push('display')
+      for (const attr of attributes)
         if (node.hasAttribute(attr)) next.setAttribute(attr, node.getAttribute(attr))
       if (node.matches('span,div,p,td,th,figcaption,font')) {
         if (['right', 'center', 'justify'].includes(style.textAlign))
@@ -87,6 +104,20 @@
     for (const child of node.childNodes) copy(child, next, depth + 1)
   }
   copy(root, doc.body, 0)
+  let pointer = 0
+  for (const link of links) {
+    let key = link.getAttribute('href').slice(local.length)
+    try {
+      key = decodeURIComponent(key)
+    } catch {
+      // Keep literal percent signs.
+    }
+    const saved = ids.get(key) || names.get(key)
+    if (saved) {
+      saved.id ||= 'paperledge-' + ++pointer
+      link.setAttribute('href', '#' + saved.id)
+    } else if (!key || key.toLowerCase() === 'top') link.setAttribute('href', '#')
+  }
   const deadline = Date.now() + 5500
   async function decode(source) {
     const image = new Image()

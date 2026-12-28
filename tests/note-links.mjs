@@ -17,7 +17,7 @@ const path = join(dir, filename)
 const html =
   '<main><h1>Technical appendix</h1>' +
   '<p>This section is only included in the web edition of the study.</p>'.repeat(80) +
-  '<p id="late">An annotation on a later sheet.</p></main>'
+  '<p id="late">An annotation near the end of the article.</p></main>'
 const label = 'Measuring the effect of independent review'
 const pdf = await PDFDocument.create()
 for (let i = 0; i < 12; i++) {
@@ -189,10 +189,26 @@ const pin = async (needle, n) => {
     ([needle, n]) => {
       const pin = document.querySelector('.mainview .note-pin.linked-note')
       if (!pin || !pin.getAttribute('aria-label').includes(needle)) return false
-      const page = +pin.closest('[data-page]').dataset.page
-      if ((n && page !== n) || (!n && page < 2)) return false
       const box = pin.getBoundingClientRect(),
-        view = pin.closest('.mainview').getBoundingClientRect()
+        reader = pin.closest('.mainview'),
+        view = reader.getBoundingClientRect()
+      if (n !== null) {
+        if (+pin.closest('[data-page]')?.dataset.page !== n) return false
+      } else {
+        // A saved article has no page numbers. Check that PaperPane revealed
+        // the actual selector target, including its matching note pin.
+        const end = reader.querySelector('.web-content [data-pp-anchor="late"]')
+        const rect = end?.getBoundingClientRect()
+        if (
+          !rect ||
+          reader.scrollTop < reader.clientHeight ||
+          rect.top < view.top ||
+          rect.bottom > view.bottom + 1 ||
+          box.top > rect.bottom + 8 ||
+          box.bottom < rect.top - 8
+        )
+          return false
+      }
       return (
         box.top >= view.top &&
         box.bottom <= view.bottom &&
@@ -235,6 +251,11 @@ try {
   await launch(shelf.getByRole('link', { name: 'the control group', exact: true }))
   await pin('comparison', 8)
   await launch(markLink(2))
+  await pin('web-only', null)
+  const target = book.locator('.mainview.web-view .web-content [data-pp-anchor="late"]')
+  assert.equal(await target.innerText(), 'An annotation near the end of the article.')
+  await shot(book, 'web')
+  await theme(reader, 'light')
   await pin('web-only', null)
   console.log('Original Zotero link and saved web selector resolved in PaperPane.')
   await action('Add note')

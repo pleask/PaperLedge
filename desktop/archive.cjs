@@ -16,7 +16,7 @@ const tags = new Set(
   ),
 )
 const skip = new Set(
-  'head nav footer aside style link script noscript meta base template iframe embed object input button form select textarea audio video track source canvas map applet frame frameset svg annotation-xml'.split(
+  'head nav footer aside style link script noscript meta base template iframe embed object input button form select textarea audio video track source canvas map applet frame frameset svg annotation annotation-xml'.split(
     ' ',
   ),
 )
@@ -60,6 +60,52 @@ function safeImage(src) {
   )
     return ''
   return imageData(Buffer.from(src.slice(src.indexOf(',') + 1), 'base64'))
+}
+// Never copy site-chosen IDs or names into a standalone document. Keep only
+// destinations inside the saved article, assigning them stable local IDs in
+// link order. This also handles forward references and old <a name> targets.
+function bindAnchors(root, base) {
+  const ids = new Map()
+  const names = new Map()
+  const links = []
+  const prefix = base.split('#', 1)[0] + '#'
+  function index(node) {
+    if (!node.keep) return
+    const anchor = node.nodeName === 'a'
+    for (const { name, value } of node.attrs || []) {
+      if (!value || value.length > 4096) continue
+      if (name === 'id' && !ids.has(value)) ids.set(value, node)
+      if (anchor && name === 'name' && !names.has(value)) names.set(value, node)
+      if (anchor && name === 'href') {
+        const address = link(value, base)
+        node.destination = address
+        const raw = value.trim()
+        const hash = raw.startsWith('#')
+          ? raw
+          : address.startsWith(prefix)
+            ? address.slice(prefix.length - 1)
+            : ''
+        if (hash === '#') node.destination = '#'
+        else if (hash) links.push([node, hash.slice(1)])
+      }
+    }
+    for (const child of node.childNodes || []) index(child)
+  }
+  index(root)
+  let count = 0
+  for (const [node, fragment] of links) {
+    let key = fragment
+    try {
+      key = decodeURIComponent(fragment)
+    } catch {
+      // A literal percent sign is also legal in a target ID.
+    }
+    const target = ids.get(key) || names.get(key)
+    if (target) {
+      target.localId ||= 'paperledge-' + ++count
+      node.destination = '#' + target.localId
+    } else if (key.toLowerCase() === 'top') node.destination = '#'
+  }
 }
 // Reconstruct HTML even for extension clips. A .shelfclip is an untrusted
 // document which may have been shared by someone else. It must also be safe
@@ -111,6 +157,8 @@ function extract(html, base) {
     }
     if (!node.keep) return
     const a = attrs(node)
+    const id = node.localId ? ' id="' + node.localId + '"' : ''
+    if (id && (!tags.has(tag) || tag === 'img')) out.push('<span' + id + '></span>')
     if (tag === 'img') {
       const src = a.src || ''
       const alt = safeText((a.alt || '').slice(0, 2000))
@@ -124,18 +172,28 @@ function extract(html, base) {
       return
     }
     if (tags.has(tag)) {
-      let start = '<' + tag
-      if (tag === 'a') {
-        const href = link(a.href, base)
-        if (href) start += ' href="' + safeText(href) + '" rel="noreferrer noopener"'
+      let start = '<' + tag + id
+      if (tag === 'a' && node.destination)
+        start += ' href="' + safeText(node.destination) + '" rel="noreferrer noopener"'
+      if (/^[a-z][a-z\d-]{0,34}$/i.test(a.lang || '')) start += ' lang="' + a.lang + '"'
+      if (/^(ltr|rtl|auto)$/i.test(a.dir || '')) start += ' dir="' + a.dir + '"'
+      if (tag === 'td' || tag === 'th') {
+        for (const k of ['rowspan', 'colspan'])
+          if (/^\d{1,3}$/.test(a[k] || '')) start += ' ' + k + '="' + a[k] + '"'
       }
-      for (const k of ['rowspan', 'colspan', 'lang', 'dir', 'start'])
-        if (/^(?:\d{1,3}|[a-z-]{2,20})$/i.test(a[k] || '')) start += ' ' + k + '="' + a[k] + '"'
+      if (tag === 'ol') {
+        if (/^-?\d{1,9}$/.test(a.start || '')) start += ' start="' + a.start + '"'
+        if (Object.hasOwn(a, 'reversed')) start += ' reversed'
+        if (/^[1aAiI]$/.test(a.type || '')) start += ' type="' + a.type + '"'
+      }
+      if (tag === 'li' && /^-?\d{1,9}$/.test(a.value || '')) start += ' value="' + a.value + '"'
+      if (tag === 'math' && /^(inline|block)$/.test(a.display || ''))
+        start += ' display="' + a.display + '"'
       const styles = (a.style || '')
         .split(';')
         .map((v) => v.trim())
         .filter((v) =>
-          /^(?:text-align|font-style|font-weight|text-decoration-line|vertical-align|white-space)\s*:\s*(?:center|right|left|justify|italic|bold|[5-9]00|underline|line-through|sub|super|pre-wrap|pre-line)$/i.test(
+          /^(?:text-align|font-style|font-weight|text-decoration-line|vertical-align|white-space)\s*:\s*(?:center|right|left|justify|start|end|italic|oblique|bold|[5-9]00|underline|line-through|sub|super|top|bottom|middle|pre|pre-wrap|pre-line|break-spaces)$/i.test(
             v,
           ),
         )
@@ -145,7 +203,10 @@ function extract(html, base) {
     for (const kid of node.childNodes || []) walk(kid)
     if (tags.has(tag) && !['hr', 'br', 'wbr', 'col'].includes(tag)) out.push('</' + tag + '>')
   }
-  if (root) walk(root)
+  if (root) {
+    bindAnchors(root, base)
+    walk(root)
+  }
   return { out, images, letters }
 }
 function render({ out, letters, images }, title, url, when) {
