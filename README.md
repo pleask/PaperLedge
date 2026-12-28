@@ -4,9 +4,9 @@ PaperLedge is a Mac reference manager that keeps your library in an ordinary fol
 
 **[Download PaperLedge for Apple silicon](https://github.com/pleask/PaperLedge/releases/download/v0.5.2/PaperLedge-0.5.2-Mac-arm64.zip)** · [User guide](docs/guide.md) · [Safari extension](docs/safari.md) · [Build from source](docs/development.md)
 
-[![Watch the PaperLedge tutorial. Import a group library from Zotero, find a colleague’s comment and add a note.](docs/tutorial.webp)](https://github.com/pleask/PaperLedge/releases/download/v0.5.2/PaperLedge-tutorial.mp4)
+https://github.com/user-attachments/assets/43e96cc1-f79d-40d6-86fd-41bf74a79f48
 
-[Watch or download the 82-second tutorial](https://github.com/pleask/PaperLedge/releases/download/v0.5.2/PaperLedge-tutorial.mp4) · [Transcript and chapters](docs/tutorial.md) · [English captions](https://github.com/pleask/PaperLedge/releases/download/v0.5.2/PaperLedge-tutorial.en.srt)
+[Transcript and chapters](docs/tutorial.md) · [English captions](https://github.com/pleask/PaperLedge/releases/download/v0.5.2/PaperLedge-tutorial.en.srt)
 
 ## Get started
 
