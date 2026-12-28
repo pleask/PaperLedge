@@ -15,7 +15,7 @@ The download runs on Apple silicon Macs with macOS 13 or later. You can use it w
 1. Unzip the download and drag **PaperLedge** to **Applications**. This preview build is signed locally and hasn’t been notarised by Apple. If macOS blocks it, read [Apple’s guidance](https://support.apple.com/en-us/102445) and only proceed if you trust the download.
 2. Choose **Open or create a library** and drop a PDF into the window, open an existing [Papis](https://papis.readthedocs.io/) library or [import a Zotero library](docs/guide.md#import-from-zotero). The importer copies collections, notes and available attachments. Zotero keeps its own copy, and subsequent edits stay in the app where you made them.
 3. Double-click a paper to read it. PaperLedge uses [PaperPane](https://github.com/pleask/PaperPane) if installed, then your usual PDF reader. Pick a different one in **Settings → PDF reader**.
-4. Select **Notes** and press **⌘S** to save a note. Hover over the notebook icon on a paper to read the note without leaving your place. To cite the paper, copy its citation key or BibTeX entry from **Details**.
+4. Select **Notes** to read comments and highlights. Choose **Add note** or **Edit note** to write in Markdown, then press **⌘S**. Hover over the notebook icon on a paper to read the note without leaving your place. To cite the paper, copy its citation key or BibTeX entry from **Details**.
 
 ## Find a paper even if you’ve forgotten its title
 
@@ -34,7 +34,7 @@ Press **⌘F** and start typing in the bar at the bottom. Suggestions appear as 
 
 Put the library in a synced folder and [invite people through your storage provider](docs/guide.md#share-a-library). Each installation writes its own note file, so two colleagues can keep notes on the same paper. Everyone with access to the folder can read the files in it. Check the contents before sharing, especially after a Zotero import.
 
-PaperPane 0.7 or later can show shared annotations on the page and open saved web snapshots. With other readers you can still open PDFs and read imported comments in PaperLedge’s **Notes** tab.
+With PaperLedge 0.5.3 and PaperPane 0.7.3 or later, click the page number on an annotation to open that passage in PaperPane. **Link page** adds a link to a PDF page while you’re writing a note. You can read the formatted notes in PaperLedge with any PDF reader.
 
 ## Privacy
 

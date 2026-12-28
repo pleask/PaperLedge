@@ -29,6 +29,14 @@ To try the app interactively, run `npm start`. It rebuilds the app and opens a r
 | Zotero                         | [Import worker](../desktop/zotero-worker.cjs), [SQLite snapshot](../desktop/zotero-db.cjs) and [import logic](../desktop/zotero-import.cjs)                                                                   |
 | Safari                         | [Popup](../safari/popup.js), [page capture](../safari/snapshot.js), [native handler](../tools/Handler.m) and [snapshot sanitisation](../desktop/archive.cjs)                                                  |
 
+The apps share a light and dark palette in `src/elvet.css`. Keep the two copies identical. The tests compare them when the reader checkout is available and check text and focus contrast in both modes.
+
+### Note locations
+
+[PaperLedge](../desktop/locations.cjs) validates a clicked location against the current entry and opens its attachment through macOS. It leaves a short-lived hint in the private application support directory, keyed by a hash of the absolute path. The hint contains a document digest, a zero-based page and, for annotations, an identifier. It contains no file path or note text. PaperPane only consumes the hint when macOS opens the matching file and checks the digest before navigating. The link cannot grant access to an arbitrary file.
+
+[The notes renderer](../src/NoteMarkdown.jsx) builds a limited set of React elements without HTML injection or remote images. [Imported annotations](../desktop/note-entries.cjs) use the Zotero records when the accompanying Markdown still matches the original export. Manual changes to the Markdown take precedence.
+
 ### Library format
 
 PaperLedge walks nested directories looking for Papis entries named `info.yaml`. It reads and writes the files directly. It doesn’t run Papis configuration scripts or update the Papis CLI cache. Here’s an entry with several optional files.
@@ -71,6 +79,7 @@ Run `npm run build` first. The default tests cover local behaviour, including Zo
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npx playwright install webkit` then `npm run test:webkit` | Runs the popup in headless WebKit against synthetic pages and tests the native assembly of single and multipart clips.                                                                                              |
 | `npm run test:reading`                                     | Uses the saved WebKit fixture to open a snapshot and exchange annotations with a built sibling `../PaperPane` checkout (0.7 or later). Run the WebKit test first. Set `PAPERPANE` to point to a different checkout. |
+| `npm run test:links`                                       | Opens temporary PDFs and saved pages in a built PaperPane 0.7.3+ checkout. Checks printed labels, shared comments, Zotero IDs, page links, appearance and the fallback when no reader is installed.                 |
 | `PAPIS=/path/to/papis npm run test:papis`                  | Reads and writes a temporary library in both applications and checks the attachments, notes, tags, custom fields and BibTeX.                                                                                        |
 | `PAPERLEDGE_ONLINE_TEST=1 npm run test:ui`                 | Adds online lookup, PDF download and duplicate checks to the UI suite.                                                                                                                                              |
 | `npm run test:live`                                        | Fetches a public arXiv PDF and looks up a DOI through Crossref.                                                                                                                                                     |

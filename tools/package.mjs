@@ -83,6 +83,7 @@ for (const dep of [
   'yaml',
   'parse5',
   'entities',
+  'marked',
 ]) {
   cpSync(
     'node_modules/' + dep + '/LICENSE',

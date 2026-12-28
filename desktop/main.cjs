@@ -8,6 +8,7 @@ const { randomUUID } = require('node:crypto')
 const { promisify } = require('node:util')
 const exec = promisify(require('node:child_process').execFile)
 const { pathToFileURL } = require('node:url')
+const { markdownLocation, openLocation } = require('./locations.cjs')
 const { Library, webURL, hash, bib, pdfCheck, clean } = require('./library.cjs')
 const { prepareSnapshot, maxEnvelope } = require('./archive.cjs')
 const { parseCapture, parseClipFile, download, lookup, fetchPDF, publicURL } = require('./import.cjs')
@@ -89,9 +90,11 @@ const send = (event, data) => {
   if (win && !win.isDestroyed() && ready) win.webContents.send(event, data)
 }
 const paperpane = () =>
-  ['/Applications/PaperPane.app', path.join(os.homedir(), 'Applications/PaperPane.app')].find((p) =>
-    fs.existsSync(p),
-  )
+  testing && !app.isPackaged && process.env.PAPERLEDGE_TEST_PANE !== undefined
+    ? process.env.PAPERLEDGE_TEST_PANE || undefined
+    : ['/Applications/PaperPane.app', path.join(os.homedir(), 'Applications/PaperPane.app')].find((p) =>
+        fs.existsSync(p),
+      )
 const reader = () => (prefs.reader === 'auto' ? paperpane() || 'system' : prefs.reader)
 const user = path.join(home, 'ChatGPT')
 require('./rank.cjs').useBundledRuntime(helper('codex'), user)
@@ -472,6 +475,27 @@ action('refresh', async (lib) => {
   return state()
 })
 action('notes', (lib, id) => lib.notes(id))
+action('noteLink', async (lib, id, link) => {
+  lib.get(id)
+  if (typeof link === 'string' && /^https?:\/\//i.test(link)) {
+    const url = webURL(link)
+    if (!url) throw Error('This web link could not be opened.')
+    if (testing) return send('opened', { url })
+    await shell.openExternal(url)
+    return
+  }
+  const choice = paperpane()
+  if (!choice) throw Error('Install PaperPane 0.7.3 or later to open a note at its source.')
+  const destination =
+    typeof link === 'string'
+      ? await markdownLocation(lib, id, link)
+      : link?.target && (await lib.noteDestination(id, link.name, link.index, link.target))
+  if (!destination) throw Error('This note has no saved position.')
+  await openLocation(home, destination, async (file) => {
+    if (testing) return send('opened', { file, choice })
+    await exec('/usr/bin/open', ['-a', choice, file])
+  })
+})
 action('saveNote', async (lib, ...args) => ({ ...(await lib.saveNote(...args)), state: state() }))
 action('add', async (lib, values, token, pdf, clip, destination, ticket) => {
   if (destination && lib.root !== destination) {
@@ -599,7 +623,7 @@ function createWindow() {
     title: 'PaperLedge',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 19, y: 20 },
-    backgroundColor: '#504257',
+    backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#29232f' : '#faf9fb',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -683,6 +707,13 @@ async function runTest() {
       }
       await check("document.querySelector('.row strong')?.textContent==='Shared library self-test'")
       await check("!!document.querySelector('.composer textarea')")
+      const { nativeTheme } = require('electron')
+      for (const mode of ['light', 'dark', 'system']) {
+        nativeTheme.themeSource = mode
+        const expected = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+        await check("getComputedStyle(document.documentElement).colorScheme === '" + expected + "'")
+      }
+      console.log('Verified the Elvet interface in light, dark and system appearance.')
       await win.webContents.executeJavaScript(`{
         const el = document.querySelector('.composer textarea')
         el.focus()

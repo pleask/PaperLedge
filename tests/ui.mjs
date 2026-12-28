@@ -201,6 +201,7 @@ try {
   console.log('Default PDF destination:', reader)
   await click('Notes')
   await page.getByText('Compare the patch embeddings', { exact: false }).waitFor()
+  await click('Add note')
   await page.locator('textarea[aria-label="Your note"]').fill('An important finding')
   await shortcut('Cmd+F')
   let warned = false
@@ -226,7 +227,7 @@ try {
   await click('Done')
   assert.equal(await page.getByLabel('Your note').inputValue(), 'An important finding')
   await click('Save note')
-  await page.getByText('Markdown saved').waitFor()
+  await page.getByText('Note saved').waitFor()
   await sample.load()
   assert.ok(
     (await sample.notes(sample.items.find((i) => i.title.startsWith('An Image')).id)).some((n) =>
@@ -335,7 +336,7 @@ try {
   )
   assert.equal(await page.locator('.turn').count(), 0)
   await click('Save note')
-  await page.getByText('Markdown saved').waitFor()
+  await page.getByText('Note saved').waitFor()
   await enter('What was this page about?')
   await page.getByText('Sign in with ChatGPT').waitFor()
   await see('research')

@@ -2,13 +2,24 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NotebookPen } from 'lucide-react'
 import { api } from './forms.jsx'
+import { NoteMarkdown } from './NoteMarkdown.jsx'
 
 function previewText(item, records) {
   const available = records.filter((n) => !n.failed && n.text.trim())
   const notes = available.filter((n) => !item.clips.includes(n.name))
   const first = notes.find((n) => n.mine) || notes[0] || available[0]
   if (!first) return { label: 'Notes', text: 'No note text available.' }
-  const lines = first.text.trim().split('\n')
+  if (first.entries?.length) {
+    const mark = first.entries.find((n) => n.text || n.quote) || first.entries[0]
+    return {
+      label: [mark.author || 'Annotation', mark.pageLabel ? 'p. ' + mark.pageLabel : '']
+        .filter(Boolean)
+        .join(' · '),
+      quote: mark.quote?.slice(0, 460),
+      text: (mark.text || (mark.quote ? '' : 'Note marker')).slice(0, 750),
+    }
+  }
+  const lines = (first.displayText || first.text).trim().split('\n')
   let label = first.mine
     ? 'Your note'
     : first.label || first.name.replace(/\.(md|txt|markdown|org)$/i, '')
@@ -20,7 +31,6 @@ function previewText(item, records) {
   const text = lines
     .join('\n')
     .trim()
-    .replace(/^#{1,6}\s+/gm, '')
     .replace(/\n{3,}/g, '\n\n')
   return { label, text: text.slice(0, 1100) || first.text.slice(0, 1100) }
 }
@@ -96,7 +106,8 @@ export function NoteBadge({ item, libraryId, open }) {
         createPortal(
           <div ref={card} role="tooltip" className="note-glance">
             <b>{tip.label}</b>
-            <div>{tip.text}</div>
+            {tip.quote && <blockquote className="preview-quote">{tip.quote}</blockquote>}
+            {tip.text && <NoteMarkdown text={tip.text} compact />}
           </div>,
           document.body,
         )}

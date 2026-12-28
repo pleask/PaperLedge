@@ -14,7 +14,13 @@ for (const name of ['inter', 'newsreader']) {
     'dist/' + name[0].toUpperCase() + name.slice(1) + '.woff2',
   )
 }
-for (const file of ['index.html', 'app.css']) cpSync('src/' + file, 'dist/' + file)
+cpSync('src/index.html', 'dist/index.html')
+writeFileSync(
+  'dist/app.css',
+  ['elvet.css', 'app.css', 'notes.css', 'note-markdown.css']
+    .map((name) => readFileSync('src/' + name, 'utf8'))
+    .join('\n'),
+)
 await build({
   entryPoints: { app: 'src/App.jsx', suggestions: 'src/suggestions.js' },
   bundle: true,

@@ -12,7 +12,7 @@ You can do this offline, without a ChatGPT account.
 
 1. Open PaperLedge and choose **Open or create a library**. In the folder picker, click **New Folder**, give it a name such as “Fieldwork” and click **Use this folder**.
 2. Drag a PDF from Finder into the window. PaperLedge reads the title and author locally. Click **Review**, check the details, add the tags `Methods, To read` and click **Save reference**.
-3. Double-click the reference to open the PDF. Back in PaperLedge, click **Notes**, type a reminder and press **⌘S**. Hover over the notebook icon in the list to preview what you wrote.
+3. Double-click the reference to open the PDF. Back in PaperLedge, click **Notes**, choose **Add note** if the editor is closed, type a reminder and press **⌘S**. Hover over the notebook icon in the list to preview what you wrote.
 4. Choose **Details → Show in Finder**. You should see the copy of your PDF, an `info.yaml` file with the reference details and a Markdown file containing your note. The original PDF stays where you found it.
 
 If you already have a folder of loose PDFs, open a new library and drag the PDFs into it. Opening a folder directly looks for existing Papis records. Use **+** beside **Libraries** to connect another folder.
@@ -76,6 +76,16 @@ For large libraries, PaperLedge can shortlist up to 120 records and read passage
 - **Folders and tags.** Select a folder to see its contents and subfolders. Click a chevron to fold a branch without changing the list. Use **Details → Edit** to add tags, then click a tag to see the papers that share it.
 - **Corrections.** Select a record and send `Fix this title` or `Fix this reference`. A correction can change the record straight away. Use **Undo correction** in **Details** to restore the previous values. To check titles across a group, choose **Current results** and send `Fix these references`.
 - **Citations.** In **Details**, click the citation key to copy it, or **BibTeX** for the whole entry. **Export** saves the current list as a BibTeX file. Choose **All references** first if you want the entire library.
+
+## Read and link notes
+
+Open **Notes** on a reference to read its formatted notes and annotations. Click **Edit note** to change your own Markdown. The text files stay in the library, so other readers can still use them.
+
+With PaperLedge 0.5.3 and PaperPane 0.7.3 or later, click the **page number** beside a Zotero or shared PaperPane annotation. PaperPane opens the original document and marks the comment or highlight. A printed label such as “iv” can correspond to a different PDF page. PaperLedge uses the annotation’s saved position. **Snapshot** takes you to the comment in a saved webpage.
+
+To add a link of your own, select words in the note editor, choose **Link page** and enter the page number shown in the PDF reader. If there are several PDFs, choose the attachment too. Click **Insert**, then **Save note**. With no text selected, the page number becomes the link. A link such as `[Table 2](paper.pdf#page=6)` works when the note and attachment move together.
+
+A note about the whole reference has no automatic page link. If the document or its annotation export has changed, PaperLedge keeps the text available and avoids guessing the position. Only notes shared with the folder appear here. PaperPane’s private notebook stays on your Mac.
 
 ## Choose a reader and decide where notes go
 

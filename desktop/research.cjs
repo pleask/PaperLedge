@@ -77,7 +77,7 @@ async function evidence(lib, it, query, extract, signal, includeNotes) {
     if (raw) blocks.push(...passages(raw, 'Saved page'))
     else warning = 'Saved page text unavailable.'
   }
-  const notes = await lib.notes(it.id, !includeNotes)
+  const notes = await lib.notes(it.id, !includeNotes, { enrich: false })
   for (const note of notes)
     if (!note.failed && (includeNotes || it.clips.includes(note.name)))
       blocks.push(...passages(note.text, it.clips.includes(note.name) ? 'Saved page' : 'Note'))

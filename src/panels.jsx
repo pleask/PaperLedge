@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
+import { NoteMarkdown } from './NoteMarkdown.jsx'
+import { SavedNotes, PageLink } from './ReadingNotes.jsx'
 import {
   ArrowUpRight,
   ChevronDown,
@@ -7,6 +9,7 @@ import {
   FolderOpen,
   Paperclip,
   Pencil,
+  Plus,
 } from 'lucide-react'
 import { api, Spin, readerName } from './forms.jsx'
 export function Record({ it, state, perform, edit, onState, notify, filter }) {
@@ -199,6 +202,8 @@ export function Record({ it, state, perform, edit, onState, notify, filter }) {
   )
 }
 export function Notes({ it, state, onState, notify, setDirty, revision, draftNote, consume }) {
+  const editor = useRef(null)
+  const [editing, setEditing] = useState(false)
   const [notes, setNotes] = useState([]),
     [draft, setDraft] = useState(''),
     [busy, setBusy] = useState(true),
@@ -229,12 +234,12 @@ export function Notes({ it, state, onState, notify, setDirty, revision, draftNot
     return () => {
       mounted = false
     }
-  }, [it.id, it.revision, revision])
+  }, [it.id, it.revision, revision, changed])
   useEffect(() => {
     if (!draftNote || busy || !mine) return
     if (draftNote.text) setDraft((prev) => [prev, draftNote.text].filter(Boolean).join('\n\n'))
     consume()
-    requestAnimationFrame(() => document.querySelector('.notes textarea')?.focus())
+    edit()
   }, [draftNote, busy, mine])
   async function save() {
     setError('')
@@ -242,52 +247,102 @@ export function Notes({ it, state, onState, notify, setDirty, revision, draftNot
     try {
       const result = await api('saveNote', state.libraryId, it.id, mine.revision, draft)
       setNotes(notes.map((n) => (n.mine ? { ...n, revision: result.revision, text: draft } : n)))
+      setEditing(false)
       onState(result.state)
-      notify(result.warning || 'Markdown saved')
+      notify(result.warning || 'Note saved')
     } catch (e) {
       setError(e.message)
     } finally {
       setBusy(false)
     }
   }
+  function edit() {
+    setEditing(true)
+    requestAnimationFrame(() => editor.current?.focus())
+  }
+  async function open(link) {
+    try {
+      await api('noteLink', state.libraryId, it.id, link)
+    } catch (e) {
+      notify(e.message)
+    }
+  }
+  const sources = notes
+    .filter((n) => !n.mine)
+    .sort((a, b) => Number(it.clips.includes(a.name)) - Number(it.clips.includes(b.name)))
+  const hasText = !!mine?.text.trim()
+  const writing = editing || (!hasText && !sources.length)
   return (
     <div className="section notes">
       <h2>{it.title}</h2>
-      <div className="line between">
-        <b>{state.profile.name}</b>
-        <span className="muted">Markdown</span>
-      </div>
-      <textarea
-        placeholder="What would you like to remember?"
-        aria-label="Your note"
-        value={draft}
-        disabled={busy || !mine}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.metaKey && e.key === 's') {
-            e.preventDefault()
-            if (changed) save()
-          }
-        }}
-      />
-      <div className="line">
-        <small>Visible to everyone with access to this folder.</small>
-        <button className="primary" disabled={!changed || busy} onClick={save}>
-          {busy ? <Spin /> : 'Save note'}
-        </button>
-      </div>
-      {error && <p className="error">{error}</p>}
-      {notes
-        .filter((n) => !n.mine)
-        .sort((a, b) => Number(it.clips.includes(a.name)) - Number(it.clips.includes(b.name)))
-        .map((n) => (
-          <div className="block" key={n.name}>
-            <span className="eyebrow">
-              {it.clips.includes(n.name) ? 'Saved page' : n.label || n.name}
-            </span>
-            <p className="note">{n.text}</p>
+      {busy && !notes.length && <Spin />}
+      {mine &&
+        (writing ? (
+          <div className="note-editor">
+            <div className="line between">
+              <b>{state.profile.name}</b>
+              {state.hasPaperPane && !!it.pdfs.length && (
+                <PageLink pdfs={it.pdfs} editor={editor} draft={draft} update={setDraft} />
+              )}
+            </div>
+            <textarea
+              ref={editor}
+              placeholder="What would you like to remember?"
+              aria-label="Your note"
+              value={draft}
+              disabled={busy}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+                  e.preventDefault()
+                  if (changed && !busy) save()
+                }
+              }}
+            />
+            <small>Visible to everyone with access to this folder.</small>
+            <div className="line note-actions">
+              {(hasText || sources.length > 0) && (
+                <button
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (changed && !window.confirm('Discard your unsaved note?')) return
+                    setError('')
+                    setDraft(mine.text)
+                    setEditing(false)
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+              <button className="primary" disabled={!changed || busy} onClick={save}>
+                {busy ? <Spin /> : 'Save note'}
+              </button>
+            </div>
           </div>
+        ) : hasText ? (
+          <section className="own-note">
+            <div className="line between">
+              <b>{state.profile.name}</b>
+              <button className="text-button" onClick={edit}>
+                <Pencil /> Edit note
+              </button>
+            </div>
+            <NoteMarkdown text={mine.text} onLink={open} documentLinks={state.hasPaperPane} />
+          </section>
+        ) : (
+          <button className="text-button new-note" onClick={edit}>
+            <Plus /> Add note
+          </button>
         ))}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {sources.map((n) => (
+        <SavedNotes key={n.name} note={n} item={it} hasPane={state.hasPaperPane} open={open} />
+      ))}
     </div>
   )
 }

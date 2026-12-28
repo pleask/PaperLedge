@@ -4,6 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
 const YAML = require('yaml')
+const { isDeepStrictEqual } = require('node:util')
+const { readerEntries, zoteroEntries, linkedZoteroNote, pageIndex } = require('./note-entries.cjs')
 const { localTitle, sameTitle } = require('./titles.cjs')
 const { paths } = require('./folders.cjs')
 const { savedText, maxCapture } = require('./archive.cjs')
@@ -135,6 +137,35 @@ async function readText(root, name, limit = 1024 * 1024) {
     await handle.close()
   }
 }
+// Cache only for a single read of the notes. Clicking a link checks the
+// document again in case a sync client replaced it while the tab was open.
+function documentHashes(dir, signal) {
+  const sums = new Map()
+  return async (name) => {
+    if (!sums.has(name)) {
+      const file = await safe(dir, name)
+      const h = await f.open(
+        file,
+        fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
+      )
+      try {
+        const st = await h.stat()
+        if (!st.isFile() || st.size > (/\.pdf$/i.test(file) ? 350 : 48) * 1024 * 1024)
+          throw Error('Document unavailable or too large for PaperPane.')
+        const digest = createHash('sha256')
+        for await (const chunk of h.createReadStream({ autoClose: false, signal })) digest.update(chunk)
+        const after = await h.stat()
+        if (after.size !== st.size || after.mtimeMs !== st.mtimeMs)
+          throw Error('Document changed while reading.')
+        sums.set(name, digest.digest('hex'))
+      } finally {
+        await h.close()
+      }
+    }
+    return sums.get(name)
+  }
+}
+
 async function atomic(file, text, base) {
   const dest = path.dirname(file)
   const temp = path.join(dest, '.shelf-' + randomUUID())
@@ -677,29 +708,16 @@ class Library {
   ownName() {
     return 'shelf-' + this.profile.id + '.md'
   }
-  async *readerAnnotations(it, dir, signal) {
-    // Only report marks for this copy of the document. File names alone
-    // cannot identify a paper after a new version has been substituted.
-    const sums = new Map()
+  async *readerAnnotations(it, dir, signal, digest = documentHashes(dir, signal)) {
     for (const { name, document } of it.readerNotes) {
       signal?.throwIfAborted()
       try {
-        if (!sums.has(document)) {
-          const file = await safe(dir, document)
-          const stream = fs.createReadStream(file, {
-            flags: fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW,
-          })
-          const digest = createHash('sha256')
-          for await (const chunk of stream) {
-            signal?.throwIfAborted()
-            digest.update(chunk)
-          }
-          sums.set(document, digest.digest('hex'))
-        }
+        const sha256 = await digest(document)
         const data = JSON.parse(await readText(dir, name, 4 * 1024 * 1024))
         if (
           data.format !== 'paperpane/1' ||
-          data.sha256 !== sums.get(document) ||
+          data.sha256 !== sha256 ||
+          typeof data.owner !== 'string' ||
           !Array.isArray(data.notes) ||
           name !== document + '.paperpane-' + data.owner + '.json'
         )
@@ -714,18 +732,21 @@ class Library {
               typeof n.quote === 'string',
           )
           .sort((a, b) => a.to.page - b.to.page || a.to.y - b.to.y)
-        yield { name, document, author: clean(data.author, 80), owner: data.owner, rows }
+        yield { name, document, sha256, author: clean(data.author, 80), owner: data.owner, rows }
       } catch {
         signal?.throwIfAborted()
         yield { name, document, failed: true }
       }
     }
   }
-  async notes(id, clipsOnly = false) {
+  async notes(id, clipsOnly = false, { enrich = true, only } = {}) {
     const it = this.get(id),
       dir = await this.dir(it),
       own = this.ownName()
-    const names = [...new Set(clipsOnly ? it.clips : [...it.notes, own])]
+    const digest = documentHashes(dir)
+    const names = [...new Set(clipsOnly ? it.clips : [...it.notes, own])].filter(
+      (n) => !only || n === only,
+    )
     const results = await Promise.all(
       names.map(async (name) => {
         const mine = name === own
@@ -739,8 +760,29 @@ class Library {
         }
       }),
     )
+    if (!clipsOnly && enrich && it.zotero) {
+      const exported = results.find((n) => n.name === 'Zotero annotations.md' && !n.failed)
+      const general = results.find((n) => n.name === 'Zotero notes.md' && !n.failed)
+      if (exported || general) {
+        try {
+          const archive = JSON.parse(await readText(dir, '.zotero.json', 4 * 1024 * 1024))
+          if (exported) {
+            const entries = await zoteroEntries(it, archive, exported.text, digest)
+            if (entries) exported.entries = entries
+          }
+          if (general) {
+            const linked = await linkedZoteroNote(it, archive, general.text, digest)
+            if (linked) general.displayText = linked
+          }
+        } catch {
+          // A missing or unreadable archive leaves the Markdown available.
+        }
+      }
+    }
     if (!clipsOnly && it.readerNotes.length) {
-      for await (const { name, document, author, rows, failed } of this.readerAnnotations(it, dir)) {
+      const subset = only ? { ...it, readerNotes: it.readerNotes.filter((n) => n.name === only) } : it
+      for await (const source of this.readerAnnotations(subset, dir, undefined, digest)) {
+        const { name, document, author, rows, failed } = source
         if (!failed) {
           if (!rows.length) continue
           const label = ['PaperPane', author, document].filter(Boolean).join(' · ')
@@ -755,7 +797,9 @@ class Library {
                 .join('\n'),
             )
             .join('\n\n')
-          results.push({ name, label, mine: false, text })
+          const note = { name, label, mine: false, text }
+          if (enrich) note.entries = readerEntries(source)
+          results.push(note)
         } else {
           results.push({
             name,
@@ -768,6 +812,35 @@ class Library {
       }
     }
     return results
+  }
+  async noteDestination(id, name, index, expected) {
+    const changed = 'This note or its document has changed. Refresh the library and try again.'
+    if (typeof name !== 'string' || !name || !Number.isSafeInteger(index) || index < 0)
+      throw Error(changed)
+    const it = this.get(id)
+    if (it.revision !== hash(await readText(await this.dir(it), 'info.yaml'))) throw Error(changed)
+    // Resolve by the entry in the freshly loaded, trusted list. Never open
+    // the renderer-supplied document name or follow a path in a note.
+    const [note] = await this.notes(id, false, { only: name })
+    const target = note?.entries?.[index]?.target
+    if (!target || (expected !== undefined && !isDeepStrictEqual(expected, target))) throw Error(changed)
+    const { document, sha256, page, annotation } = target
+    const file = it.pdfs.includes(document)
+      ? await this.pdf(id, it.pdfs.indexOf(document))
+      : await this.snapshot(id, it.snapshots.indexOf(document))
+    return { file, sha256, page, ...(annotation && { annotation }) }
+  }
+  async notePageDestination(id, document, page) {
+    const it = this.get(id),
+      dir = await this.dir(it)
+    if (
+      !pageIndex(page) ||
+      !it.pdfs.includes(document) ||
+      it.revision !== hash(await readText(dir, 'info.yaml'))
+    )
+      throw Error('This page link does not match an attached PDF.')
+    const file = await this.pdf(id, it.pdfs.indexOf(document))
+    return { file, sha256: await documentHashes(dir)(document), page }
   }
   async saveNote(id, base, body) {
     if (typeof body !== 'string' || Buffer.byteLength(body) > 500000) throw Error('Note too large.')

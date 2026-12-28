@@ -131,7 +131,7 @@ const escapeText = (s) =>
   String(s)
     .replace(/<(?=[!/?a-z])/gi, '&lt;')
     .replace(/!\[/g, '!\\[')
-function markdown(root, note = false) {
+function markdown(root, note = false, pdfLink) {
   const out = []
   function visit(node, depth, pre = false, number) {
     if (!node || depth > 160 || hidden(node)) return
@@ -160,6 +160,7 @@ function markdown(root, note = false) {
       note && (tag === 'b' || tag === 'strong') ? '**' : note && (tag === 'em' || tag === 'i') ? '*' : ''
     if (emph) out.push(emph)
     let order = Number(attr(node, 'start')) || 1
+    const anchorStart = out.length
     let previousTag
     for (const child of node.childNodes || []) {
       if (previousTag === 'a' && child.nodeName === 'a') out.push(' ')
@@ -170,16 +171,24 @@ function markdown(root, note = false) {
     if (emph) out.push(emph)
     if (note && tag === 'a') {
       const href = attr(node, 'href')
-      try {
-        const u = new URL(href)
-        if (
-          /^https?:$/.test(u.protocol) &&
-          !sensitiveURL(href) &&
-          u.href.length <= 4096 &&
-          out.at(-1) !== href
-        )
-          out.push(' (' + u.href + ')')
-      } catch {}
+      const destination = pdfLink?.(href)
+      if (destination) {
+        const linkText = out
+          .splice(anchorStart)
+          .join('')
+          .replace(/[\\[\]]/g, '\\$&')
+        out.push('[' + (linkText || 'Open in PaperPane') + '](' + destination + ')')
+      } else
+        try {
+          const u = new URL(href)
+          if (
+            /^https?:$/.test(u.protocol) &&
+            !sensitiveURL(href) &&
+            u.href.length <= 4096 &&
+            out.at(-1) !== href
+          )
+            out.push(' (' + u.href + ')')
+        } catch {}
     }
     if (tag === 'th' || tag === 'td') out.push(' | ')
     if (tag === 'tr' && out.at(-1) === ' | ') out.pop()
@@ -219,11 +228,11 @@ function tags(record) {
   return labels.length ? 'Tags · ' + labels.map(escapeText).join(', ') : ''
 }
 
-function notesMarkdown(records) {
+function notesMarkdown(records, pdfLink) {
   const notes = []
   for (const record of records) {
     if (!record.note || !['note', 'attachment'].includes(record.type)) continue
-    const body = markdown(parseFragment(String(record.note.note || '')), true)
+    const body = markdown(parseFragment(String(record.note.note || '')), true, pdfLink)
     const title = escapeText(inline(record.note.title))
     const text = body || title
     if (!text && record.type !== 'note') continue

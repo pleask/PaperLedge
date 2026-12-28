@@ -1,0 +1,138 @@
+.note-markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  user-select: text;
+  line-height: 1.65;
+}
+.note-markdown :is(p, ul, ol, pre, blockquote, .md-table, hr) {
+  margin: 0.68em 0;
+  line-height: inherit;
+}
+.note-markdown :is(h3, h4, h5, h6) {
+  margin: 1.18em 0 0.4em;
+  font-weight: 620;
+  font-size: 1.04em;
+  line-height: 1.35;
+}
+.note-markdown h3 {
+  font: 565 1.4em/1.2 var(--serif);
+  letter-spacing: -0.018em;
+}
+.note-markdown h4 {
+  font-size: 1.12em;
+}
+.note-markdown :is(ul, ol) {
+  padding-left: 1.55em;
+}
+.note-markdown li + li,
+.note-markdown li :is(ul, ol) {
+  margin-top: 0.27em;
+}
+.note-markdown li::marker {
+  color: var(--purple);
+}
+.note-markdown .md-task {
+  list-style: none;
+}
+.note-markdown input[type='checkbox'] {
+  margin: 0 0.48em 0 -1.5em;
+  vertical-align: middle;
+}
+.note-markdown blockquote {
+  padding: 0.18em 0 0.18em 1em;
+  border-inline-start: 3px solid var(--focus);
+}
+.note-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.note-markdown .md-alt {
+  color: var(--muted);
+  font-style: italic;
+}
+.note-markdown [role='link'] {
+  display: inline;
+  text-align: inherit;
+  font: inherit;
+  color: var(--purple);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  border-radius: 3px;
+  user-select: text;
+}
+.note-markdown [role='link']:hover {
+  background: var(--tint);
+}
+.note-markdown code {
+  font:
+    0.91em/1.5 ui-monospace,
+    monospace;
+  padding: 0.1em 0.28em;
+  border-radius: 4px;
+  background: var(--faint);
+}
+.note-markdown pre {
+  padding: 0.7em 0.85em;
+  border-radius: 7px;
+  background: var(--faint);
+}
+.note-markdown pre code {
+  padding: 0;
+  font-size: inherit;
+}
+.note-markdown pre,
+.note-markdown .md-plain {
+  white-space: pre-wrap;
+  tab-size: 2;
+}
+.note-markdown .md-table {
+  overflow-x: auto;
+}
+.note-markdown table {
+  width: 100%;
+  font-size: 0.95em;
+  border-collapse: collapse;
+}
+.note-markdown :is(td, th) {
+  border: 1px solid var(--line);
+  padding: 0.28em 0.52em;
+  min-width: 5em;
+  vertical-align: top;
+}
+.note-markdown th {
+  font-weight: 620;
+  background: var(--faint);
+}
+.note-markdown :is(td, th):not([align]) {
+  text-align: left;
+}
+.note-markdown :first-child {
+  margin-top: 0;
+}
+.note-markdown :last-child {
+  margin-bottom: 0;
+}
+.note-markdown.compact {
+  font-size: 12.5px;
+  line-height: 1.52;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  max-height: 19.5em;
+  overflow: hidden;
+}
+.note-markdown.compact :is(h3, h4, h5, h6) {
+  font:
+    620 1em/1.4 Inter,
+    sans-serif;
+  letter-spacing: normal;
+}
+.note-markdown.compact :is(ul, ol, p, pre, blockquote) {
+  margin-block: 0.25em;
+}
+.note-markdown.compact .md-table {
+  overflow: hidden;
+}
