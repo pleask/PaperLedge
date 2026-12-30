@@ -2,7 +2,9 @@
 
 PaperLedge is a reference manager for Linux and macOS that keeps your library in an ordinary folder. Save a paper and you’ll find its PDF, citation details and Markdown notes together in your file manager. You can share the folder through Google Drive, iCloud Drive or Dropbox and read the papers in whichever app you like.
 
-**[Linux installation](docs/development.md#linux-package)** · **[Download PaperLedge for Apple silicon](https://github.com/pleask/PaperLedge/releases/download/v0.5.7/PaperLedge-0.5.7-Mac-arm64.zip)** · [User guide](docs/guide.md) · [Chrome extension](docs/chrome.md) · [Safari extension](docs/safari.md) · [Build from source](docs/development.md)
+**PaperLedge 0.6.0** · [Mac (Apple silicon)](https://github.com/pleask/PaperLedge/releases/download/v0.6.0/PaperLedge-0.6.0-Mac-arm64.zip) · [Linux (Debian or Ubuntu, x86-64)](https://github.com/pleask/PaperLedge/releases/download/v0.6.0/paperledge_0.6.0_amd64.deb) · [Chrome ZIP](https://github.com/pleask/PaperLedge/releases/download/v0.6.0/PaperLedge-Chrome-0.6.0.zip) · [Release notes and checksums](https://github.com/pleask/PaperLedge/releases/tag/v0.6.0)
+
+[User guide](docs/guide.md) · [Chrome extension](docs/chrome.md) · [Safari extension](docs/safari.md) · [Build from source](docs/development.md)
 
 https://github.com/user-attachments/assets/43e96cc1-f79d-40d6-86fd-41bf74a79f48
 
@@ -10,11 +12,11 @@ https://github.com/user-attachments/assets/43e96cc1-f79d-40d6-86fd-41bf74a79f48
 
 ## Get started
 
-On Linux, [build a Debian package](docs/development.md#linux-package) or use a local build from a trusted source. Install the `.deb` with `sudo apt install ./paperledge_0.5.7_amd64.deb` from its folder on an x86-64 Debian or Ubuntu desktop. Open **PaperLedge** from the applications menu or run `paperledge`. The package includes the [Chrome extension](docs/chrome.md).
+On an x86-64 Debian or Ubuntu desktop, download the Linux package above and run `sudo apt install ./paperledge_0.6.0_amd64.deb` in your downloads folder. Open **PaperLedge** from the applications menu or run `paperledge`.
 
 On Apple silicon Macs with macOS 13 or later, unzip the Mac download and drag **PaperLedge** to **Applications**. This preview build is signed locally and hasn’t been notarised by Apple. If macOS blocks it, read [Apple’s guidance](https://support.apple.com/en-us/102445) and only proceed if you trust the download.
 
-Both packages include the assistant runtime. You can start a library without Papis or a ChatGPT account.
+Both packages include the assistant runtime and the [Chrome extension](docs/chrome.md). In PaperLedge, choose **Chrome extension → Show extension folder** to get started. You can start a library without Papis or a ChatGPT account.
 
 1. Choose **Open or create a library** and drop a PDF into the window, open an existing [Papis](https://papis.readthedocs.io/) library or [import a Zotero library](docs/guide.md#import-from-zotero). The importer copies collections, notes and available attachments. Zotero keeps its own copy, and subsequent edits stay in the app where you made them.
 2. Double-click a paper to read it. PaperLedge uses [PaperPane](https://github.com/pleask/PaperPane) if installed, then your usual PDF reader. Pick a different one in **Settings → PDF reader**.

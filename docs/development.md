@@ -92,6 +92,10 @@ Run `npm run build` first. The default tests cover local behaviour, including Zo
 
 The last two commands use the developer’s signed-in Codex CLI and count towards the account’s usage limits. The WebKit suite simulates Safari’s messaging API. Check the actual [Safari setup and handoff](safari.md) on a Mac before claiming end-to-end extension support.
 
+## Release builds on GitHub
+
+Open [Build release packages](https://github.com/pleask/PaperLedge/actions/workflows/release-build.yml), choose **Run workflow** and select the branch or tag to test. The jobs build and test the Mac and Linux apps. Download the archives from the run page within seven days. The Mac archive contains the Apple silicon ZIP. The Linux archive contains the x86-64 Debian package and the standalone Chrome ZIP. Both archives include SHA-256 files. Publication is a separate step.
+
 ## Linux package
 
 Run these commands on a Debian or Ubuntu desktop with Node.js 24+ and npm. Build on the target architecture. The x86-64 installer uses the Debian architecture name `amd64`, and the ARM64 target uses `arm64`.

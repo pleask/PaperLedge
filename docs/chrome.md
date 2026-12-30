@@ -6,7 +6,7 @@
 
 ## Install the extension
 
-1. Open **Chrome extension → Show extension folder** in PaperLedge. If that menu is missing, use the separate extension ZIP. Extract it to a folder you can leave in place. If you are building from source, follow [the development guide](development.md) and use `dist/Chrome/`.
+1. Open **Chrome extension → Show extension folder** in PaperLedge. You can also [download the extension ZIP](https://github.com/pleask/PaperLedge/releases/download/v0.6.0/PaperLedge-Chrome-0.6.0.zip). Extract it to a folder you can leave in place. If you are building from source, follow [the development guide](development.md) and use `dist/Chrome/`.
 2. In Chrome 106 or later, go to `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. Select the folder that contains `manifest.json`.
 3. Open Chrome’s Extensions menu and pin **Save to PaperLedge**. After updating the files, click **Reload** on the extension card in `chrome://extensions`.
 
