@@ -1,0 +1,74 @@
+name: Build release packages
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Linux build and test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth desktop-file-utils libgtk-3-0t64 libnss3 libasound2t64 libgbm1 poppler-utils zip
+      - name: Install pinned dependencies
+        run: |
+          npm ci
+          mkdir -p out work
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - name: Package and test on Apple silicon
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          npm run package
+          app="release/$version/PaperLedge-darwin-arm64/PaperLedge.app"
+          archive="out/PaperLedge-$version-Mac-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/extracted"
+          installed="$RUNNER_TEMP/extracted/PaperLedge.app"
+          codesign --verify --deep --strict "$installed"
+          diff -qr dist/Chrome "$installed/Contents/Resources/Chrome"
+          "$installed/Contents/MacOS/PaperLedge" --shelf-self-test
+      - name: Package and test on Linux
+        if: runner.os == 'Linux'
+        run: |
+          test "$(dpkg --print-architecture)" = amd64
+          npm run package
+          npm run build:chrome
+          deb="release/$version/paperledge_${version}_amd64.deb"
+          dpkg-deb -R "$deb" "$RUNNER_TEMP/package"
+          (cd "$RUNNER_TEMP/package" && md5sum --quiet -c DEBIAN/md5sums)
+          desktop-file-validate "$RUNNER_TEMP/package/usr/share/applications/paperledge.desktop"
+          diff -qr dist/Chrome "$RUNNER_TEMP/package/opt/PaperLedge/resources/Chrome"
+          xvfb-run -a npm run test:linux -- "$RUNNER_TEMP/package/opt/PaperLedge/paperledge"
+          cp "$deb" "release/PaperLedge-Chrome-$version.zip" out/
+      - name: Test the source
+        run: npm test
+      - name: Record checksums
+        working-directory: out
+        run: |
+          for file in *; do
+            shasum -a 256 "$file" > "$file.sha256"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperLedge-${{ runner.os }}-${{ runner.arch }}
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
