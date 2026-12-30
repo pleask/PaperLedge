@@ -4,7 +4,16 @@ A PaperLedge library is an ordinary folder on your computer. Each reference has 
 
 [Get PaperLedge](../README.md) · [Import from Zotero](#import-from-zotero) · [Search and ask questions](#search-and-ask-questions) · [Fix metadata](#fix-reference-metadata) · [Share a library](#share-a-library) · [Troubleshooting](#troubleshooting)
 
-![PaperLedge showing the library, a selected paper and its details](library.png)
+<p align="center">
+  <a href="library.png">
+    <picture>
+      <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="library-detail-dark.png">
+      <source media="(max-width: 600px)" srcset="library-detail.png">
+      <source media="(prefers-color-scheme: dark)" srcset="library-dark.png">
+      <img src="library.png" alt="The selected paper’s metadata, tags, abstract and citation key in the Night sky library.">
+    </picture>
+  </a>
+</p>
 
 ## Try it with one paper
 
@@ -61,6 +70,8 @@ A library search shows its results in the main list. To search one folder, selec
 
 ### Find a collaborator's work
 
+[Follow a worked example](tutorial.md) to find a colleague’s comment and open the passage it refers to.
+
 Suppose Dana has been reviewing the papers for a field study. Send `Find all the papers that Dana has commented on`, then try `And highlights?` or `What about Kim?`. The results include a count for each paper. To see who contributed to one paper, select it and ask `Who commented on this paper?`.
 
 Use the recorded username or display name. A **comment** is text attached to a document. A highlighted passage with no comment counts as a **highlight**. A **note** belongs to the reference as a whole. If you're looking for general notes, try `Find papers with notes by Dana`. A publication author's name alone doesn't count as a contribution.
@@ -88,11 +99,18 @@ Select a reference and open **Details**. If it has several PDFs, choose the one 
 
 PaperLedge checks the selected PDF, a saved webpage or the publication record. If you’re signed in, [ChatGPT can help identify the authors and publication details](#what-leaves-your-computer). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
 
-In this example, PaperLedge finds the title, three authors and publication details on the first page of a fictional report. It also replaces the citation key generated from the URL with `reed2025survey`.
+In this example, PaperLedge finds the title _A Field Guide to Sky Brightness_, both authors and the year on the first page of a fictional PDF. It replaces the citation key generated from the URL with `chen2024field`.
 
-| Before                                                                             | After clicking Fix                                                                                              |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| ![Details showing a URL as the title and the Fix wand beside Edit](fix-before.png) | ![Survey of Migratory Birds with its authors, year, new citation key and Undo correction button](fix-after.png) |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="fix-before-dark.png">
+    <img src="fix-before.png" width="330" alt="Before using Fix, a URL appears as the title.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="fix-after-dark.png">
+    <img src="fix-after.png" width="330" alt="After using Fix, the title, authors, year and citation key appear with Undo correction.">
+  </picture>
+</p>
 
 PaperLedge keeps custom citation keys, notes, attachments and the existing folder. **If you’ve already cited the paper** and the key changed, update the citation in your manuscript or undo the correction.
 

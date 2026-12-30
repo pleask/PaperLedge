@@ -1,51 +1,113 @@
 # PaperLedge
 
-PaperLedge is a reference manager for Linux and macOS that keeps your library in an ordinary folder. Save a paper and you’ll find its PDF, citation details and Markdown notes together in your file manager. You can share the folder through Google Drive, iCloud Drive or Dropbox and read the papers in whichever app you like.
+PaperLedge is a reference manager for Linux and macOS. Your library is an ordinary folder. Each paper has its own subfolder with the PDF, citation details and Markdown notes, so you can open the files in the apps you already use.
 
 **PaperLedge 0.6.0** · [Mac (Apple silicon)](https://github.com/pleask/PaperLedge/releases/download/v0.6.0/PaperLedge-0.6.0-Mac-arm64.zip) · [Linux (Debian or Ubuntu, x86-64)](https://github.com/pleask/PaperLedge/releases/download/v0.6.0/paperledge_0.6.0_amd64.deb) · [Chrome ZIP](https://github.com/pleask/PaperLedge/releases/download/v0.6.0/PaperLedge-Chrome-0.6.0.zip) · [Release notes and checksums](https://github.com/pleask/PaperLedge/releases/tag/v0.6.0)
 
-[User guide](docs/guide.md) · [Chrome extension](docs/chrome.md) · [Safari extension](docs/safari.md) · [Build from source](docs/development.md)
+[Installation](#get-started) · [User guide](docs/guide.md) · [Chrome extension](docs/chrome.md) · [Safari extension](docs/safari.md) · [Build from source](docs/development.md)
 
-https://github.com/user-attachments/assets/43e96cc1-f79d-40d6-86fd-41bf74a79f48
+## Organise papers and copy citations
 
-[Transcript and chapters](docs/tutorial.md) · [English captions](https://github.com/pleask/PaperLedge/releases/download/v0.5.2/PaperLedge-tutorial.en.srt)
+Drop in a PDF or [import a Zotero library](docs/guide.md#import-from-zotero) with its collections, notes and available attachments. Browse by folder or tag. In **Details**, click the citation key to copy it, choose **BibTeX** for a single entry or use **Export** for the whole list.
+
+<p align="center">
+  <a href="docs/library.png">
+    <picture>
+      <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/library-detail-dark.png">
+      <source media="(max-width: 600px)" srcset="docs/library-detail.png">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/library-dark.png">
+      <img src="docs/library.png" alt="The record for Measuring the Evening Sky shows its tags, abstract, citation key and BibTeX button.">
+    </picture>
+  </a>
+</p>
+
+## Save a passage or a whole webpage
+
+Select a sentence in Chrome and open [**Save to PaperLedge**](docs/chrome.md). Choose **Keep an offline snapshot** to save the article as well as the quotation. Click **Download clip**, open the `.shelfclip` file and review it before saving. Later, **Open snapshot** shows the saved copy in PaperPane and **Source** opens the live page.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/chrome-dark.png">
+    <img src="docs/chrome.png" width="330" alt="Chrome has the selected star count and the offline snapshot checked for Counting stars at dusk.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/saved-page-dark.png">
+    <img src="docs/saved-page.png" width="332" alt="The saved reference in PaperLedge offers Open snapshot, Source and a BibTeX citation.">
+  </picture>
+</p>
+
+## Fix a reference saved under a web address
+
+When the title is just a URL, click the **Fix** wand in **Details**. In this example, PaperLedge reads the first page of the PDF and recovers the title, authors and year. [Review the changes](docs/guide.md#fix-reference-metadata) above **Citation**. If the key changed, update your manuscript or choose **Undo correction**.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/fix-before-dark.png">
+    <img src="docs/fix-before.png" width="330" alt="Before correction, the title and citation key both come from the PDF’s web address.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/fix-after-dark.png">
+    <img src="docs/fix-after.png" width="330" alt="After correction, A Field Guide to Sky Brightness has two authors, a 2024 publication date and the key chen2024field.">
+  </picture>
+</p>
+
+## Find a colleague’s comment
+
+You remember Robin asking about moonlight, but which paper was it? Enter `Find papers Robin commented on` in the bar at the bottom. Hover over the notebook icon to read the comment without leaving the results. [Search by contributor](docs/tutorial.md) works offline, including for comments imported from Zotero.
+
+<p align="center">
+  <a href="docs/comments.png">
+    <picture>
+      <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/comments-detail-dark.png">
+      <source media="(max-width: 600px)" srcset="docs/comments-detail.png">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/comments-dark.png">
+      <img src="docs/comments.png" alt="The search for comments by Robin finds two papers, including Measuring the Evening Sky.">
+    </picture>
+  </a>
+</p>
+
+## Open a note at the original passage
+
+In this example, clicking **p. 3** beside Robin’s comment in **Notes** opens [PaperPane](https://github.com/pleask/PaperPane) at the yellow highlight. Jess’s comment opens the green one on the same page. For a saved article, click **Snapshot**. You can also [link a page](docs/guide.md#read-and-link-notes) from your own Markdown notes.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/notes-dark.png">
+    <img src="docs/notes.png" width="307" alt="PaperLedge lists Robin’s and Jess’s comments with links to page 3.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/passage-dark.png">
+    <img src="docs/passage.png" width="355" alt="PaperPane opens page 3 with Robin’s yellow highlight, Jess’s green highlight and the table of star counts.">
+  </picture>
+</p>
 
 ## Get started
 
-On an x86-64 Debian or Ubuntu desktop, download the Linux package above and run `sudo apt install ./paperledge_0.6.0_amd64.deb` in your downloads folder. Open **PaperLedge** from the applications menu or run `paperledge`.
+**Debian or Ubuntu** · Download the x86-64 package and run `sudo apt install ./paperledge_0.6.0_amd64.deb` in your downloads folder. Open **PaperLedge** from the applications menu or run `paperledge`.
 
-On Apple silicon Macs with macOS 13 or later, unzip the Mac download and drag **PaperLedge** to **Applications**. This preview build is signed locally and hasn’t been notarised by Apple. If macOS blocks it, read [Apple’s guidance](https://support.apple.com/en-us/102445) and only proceed if you trust the download.
+**Mac** · On Apple silicon with macOS 13 or later, unzip the download and drag **PaperLedge** into **Applications**. This build is signed locally and hasn’t been notarised by Apple. If macOS blocks it, review [Apple’s guidance](https://support.apple.com/en-us/102445) and only proceed if you trust the download.
 
-Both packages include the assistant runtime and the [Chrome extension](docs/chrome.md). In PaperLedge, choose **Chrome extension → Show extension folder** to get started. You can start a library without Papis or a ChatGPT account.
+1. Choose **Open or create a library** and select an empty folder or an existing [Papis](https://papis.readthedocs.io/) library. You can start without Papis or a ChatGPT account.
+2. Double-click a paper to read it. PaperLedge opens PDFs in PaperPane if installed, then falls back to your usual reader. To change it, choose **Settings → PDF reader**.
+3. Choose **Notes → Add note**, write a reminder and press **Ctrl+S** (**⌘S** on Mac) to save.
 
-1. Choose **Open or create a library** and drop a PDF into the window, open an existing [Papis](https://papis.readthedocs.io/) library or [import a Zotero library](docs/guide.md#import-from-zotero). The importer copies collections, notes and available attachments. Zotero keeps its own copy, and subsequent edits stay in the app where you made them.
-2. Double-click a paper to read it. PaperLedge uses [PaperPane](https://github.com/pleask/PaperPane) if installed, then your usual PDF reader. Pick a different one in **Settings → PDF reader**.
-3. Select **Notes** to read comments and highlights. Choose **Add note** or **Edit note** to write in Markdown, then press **Ctrl+S** (**⌘S** on Mac). Hover over the notebook icon on a paper to read the note without leaving your place. To cite the paper, copy its citation key or BibTeX entry from **Details**.
+Both desktop packages include the Chrome extension. Use **Chrome extension → Show extension folder** to [set it up](docs/chrome.md#install-the-extension).
 
-## Fix a reference
+## Search and ask questions
 
-If a paper you saved from Chrome or Safari shows up under its web address, open **Details** and click the **Fix** wand beside **Edit**. PaperLedge can recover the title, authors and year from the paper itself. Check the changes above **Citation**, where you can also undo them.
+Press **Ctrl+F** (**⌘F** on Mac) to search by title, author or tag. Click a suggestion to inspect a paper without filtering the list. Press **Enter** to send a request.
 
-[See a before-and-after example](docs/guide.md#fix-reference-metadata) · Available in PaperLedge 0.5.5 and later.
+| Try this                                      | What happens                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `Find online light pollution and star counts` | Search for published studies. Check the source and preview a result before adding it.            |
+| `Add 2010.11929`                              | Look up an arXiv record and review the proposed reference. DOIs and public HTTPS links work too. |
+| `How did the authors choose their sample?`    | With ChatGPT connected, ask about a paper and open the passages behind the answer.               |
 
-## Find a paper even if you’ve forgotten its title
-
-Press **Ctrl+F** (**⌘F** on Mac) and start typing in the bar at the bottom. Suggestions appear as you type without moving the list. Click one to inspect the paper or press **Enter** to submit a request.
-
-| Try this                                        | What happens                                                                                                |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `Find papers Robin commented on`                | See which papers have comments attributed to Robin, including comments imported from Zotero.                |
-| `Find online METR Anthropic control assessment` | Look for the original publication. Check the source and preview the page before deciding whether to add it. |
-| `Add 2010.11929`                                | Look up an arXiv record and review the proposed reference. DOIs and public HTTPS links work too.            |
-| `How did the authors choose their sample?`      | With ChatGPT connected, ask about a paper and open the passages behind the answer.                          |
-
-**Search online** also appears when a title has no close match in the library. Without signing in, you can search scholarly catalogues or paste a link. Sign in with ChatGPT for wider web search, searches by description and questions about the papers. Use the [Chrome](docs/chrome.md) or [Safari](docs/safari.md) extension to save a passage or an offline copy of an article.
+Public catalogue searches work without signing in. Connect ChatGPT to search by description, look further on the web or [ask questions about the papers](docs/guide.md#ask-about-the-contents).
 
 ## Share a library
 
-Put the library in a synced folder and [invite people through your storage provider](docs/guide.md#share-a-library). Each installation writes its own note file, so two colleagues can keep notes on the same paper. Everyone with access to the folder can read the files in it. Check the contents before sharing, especially after a Zotero import.
-
-With PaperLedge 0.5.3 and PaperPane 0.7.3 or later, click the page number on an annotation to open that passage in PaperPane. **Link page** adds a link to a PDF page while you’re writing a note. You can read the formatted notes in PaperLedge with any PDF reader.
+Put the library in a synced folder and [invite people through your storage provider](docs/guide.md#share-a-library). Each installation writes its own note file, so colleagues can keep notes on the same paper. Anyone with folder access can read the documents and notes. Check the contents before sharing, especially after a Zotero import.
 
 ## Privacy
 

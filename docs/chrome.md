@@ -16,7 +16,10 @@ This is a local extension. Only load a build you trust. If your organisation pre
 
 Open an article or paper. Select a passage first if you want to save a quotation. Click the PaperLedge toolbar button.
 
-![The Chrome popup with a highlighted passage and an offline snapshot selected](chrome.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="chrome-dark.png">
+  <img src="chrome.png" width="350" alt="Chrome offers to keep both the selected sentence from Counting stars at dusk and a snapshot of the entire article.">
+</picture>
 
 - **Reference only** — Leave both boxes clear. For short references, choose **Review in PaperLedge** and accept the prompt to open the app. If Chrome doesn’t open the app, use **Download clip instead**.
 - **Passage or page text** — **Include selected passage** starts checked when you have a selection. Otherwise choose **Include page text**. Both keep up to 40,000 characters as Markdown.
