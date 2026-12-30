@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 const names =
-  'start pop checkLibrary stopCheck zotero stopZotero folder select forget profile reader file lookup extension account cancel refresh notes noteLink saveNote add edit undoRepair attach open snapshot url openCandidate reveal bib command'.split(
+  'start pop checkLibrary stopCheck zotero stopZotero folder select forget profile reader file lookup extension account model cancel refresh notes noteLink saveNote add edit undoRepair attach open snapshot url openCandidate reveal bib command'.split(
     ' ',
   )
 contextBridge.exposeInMainWorld('shelf', {

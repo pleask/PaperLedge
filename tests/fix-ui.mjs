@@ -48,8 +48,9 @@ function startFixture(load) {
   load('./account.cjs').createAccount = () => ({ state, check: () => state, close() {} })
   load('./terra-session.cjs').createReader = () => ({
     close() {},
-    request: ({ signal }) =>
+    request: ({ signal, model }) =>
       new Promise((resolve, reject) => {
+        globalThis.repairModel = model
         globalThis.finish = () =>
           resolve({
             title: 'Survey of Migratory Birds',
@@ -95,6 +96,7 @@ try {
   const draft = 'Keep my draft'
   await bar.fill(draft)
   await bar.press('Escape')
+  await page.getByRole('combobox', { name: 'AI model' }).selectOption('gpt-6.3-astra')
   const action = button('Fix')
   await action.waitFor()
   assert.ok(await action.locator('svg').count())
@@ -115,6 +117,7 @@ try {
   await instance.evaluate(() => globalThis.finish())
   const updated = page.locator('.row').filter({ hasText: title })
   await updated.waitFor()
+  assert.equal(await instance.evaluate(() => globalThis.repairModel), 'gpt-6.3-astra')
   assert.equal(await active.innerText(), 'A second reference')
   await updated.click()
   await button('Undo correction').waitFor()

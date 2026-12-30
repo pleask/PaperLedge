@@ -11,9 +11,13 @@ A PaperLedge library is a folder in Finder. Each reference has its own subfolder
 You can do this offline, without a ChatGPT account.
 
 1. Open PaperLedge and choose **Open or create a library**. In the folder picker, click **New Folder**, give it a name such as “Fieldwork” and click **Use this folder**.
-2. Drag a PDF from Finder into the window. PaperLedge reads the title and author locally. Click **Review**, check the details, add the tags `Methods, To read` and click **Save reference**.
+2. Drag a PDF from Finder into the window. PaperLedge copies it into the active library and reads its details locally. Click **Edit** to change the title or add tags such as `Methods, To read`.
 3. Double-click the reference to open the PDF. Back in PaperLedge, click **Notes**, choose **Add note** if the editor is closed, type a reminder and press **⌘S**. Hover over the notebook icon in the list to preview what you wrote.
 4. Choose **Details → Show in Finder**. You should see the copy of your PDF, an `info.yaml` file with the reference details and a Markdown file containing your note. The original PDF stays where you found it.
+
+If the same PDF is already in your library, PaperLedge opens the existing reference. If it finds a matching DOI or URL on a reference with no PDF, it attaches the copy there.
+
+To check the details before saving, use **+ → Add a local PDF → Review** in the message bar. Dropping a file directly into a shared library makes the copy available to everyone who has access to that folder.
 
 If you already have a folder of loose PDFs, open a new library and drag the PDFs into it. Opening a folder directly looks for existing Papis records. Use **+** beside **Libraries** to connect another folder.
 
@@ -66,6 +70,8 @@ These searches check the records in the chosen scope locally, including imported
 ### Ask about the contents
 
 Choose **Settings → Sign in with ChatGPT** for searches by description and answers with citations. For example, send `Find the study that compared two ways to count shorebirds`. Select a result, choose **+ → Look in → Selected paper** and ask `How did the authors avoid counting the same bird twice?` Expand a citation to check the supporting passage.
+
+Click the model name beside the send button or open **Settings → AI model**. Choose **Astra 6.3**, **Sol 6.2**, **Terra 6.1** (the default) or **Luna 6**. PaperLedge remembers your choice on this Mac, independently of PaperPane and anyone sharing your library. Your choice applies to new requests, including AI searches and **Fix**. An answer in progress stays with the original model.
 
 For large libraries, PaperLedge can shortlist up to 120 records and read passages from up to six sources for an answer. PDF extraction covers up to 160 pages and 1.5 million characters. Scans need a text layer for search. It can miss papers or passages. Narrow the scope and ask again if a relevant source is absent.
 

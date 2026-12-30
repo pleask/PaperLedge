@@ -17,7 +17,9 @@ function startFixture(load, title, url) {
   if (!process.argv.includes('--hidden-shelf-test')) throw Error('Expected a hidden test window')
   const state = { status: 'signedOut' }
   const queries = (globalThis.webQueries = [])
-  load('./rank.cjs').codexJson = async ({ prompt, searchStatus }) => {
+  globalThis.webModels = []
+  load('./rank.cjs').codexJson = async ({ prompt, searchStatus, model }) => {
+    globalThis.webModels.push(model)
     queries.push(JSON.parse(prompt.split('\n').at(-1)))
     searchStatus('reviewing')
     return { pages: [{ title: title + ' - METR', url }] }
@@ -145,9 +147,13 @@ try {
   assert.equal(await page.locator('.candidate').count(), 0)
   assert.deepEqual(await webQueries(), [])
   await page.getByRole('button', { name: 'Sign in for web search' }).click()
+  const modelMenu = page.getByRole('combobox', { name: 'AI model' })
+  await modelMenu.selectOption('gpt-6.2-sol')
   await page.getByRole('button', { name: 'Retry online search' }).click()
   await candidate.waitFor()
   assert.deepEqual(await webQueries(), [{ query: title }])
+  assert.deepEqual(await instance.evaluate(() => globalThis.webModels), ['gpt-6.2-sol'])
+  await modelMenu.selectOption('gpt-6-luna')
   assert.deepEqual(await requests(), [...catalogues, url])
   assert.equal(await page.locator('.row').count(), 0)
   await clear()
@@ -159,6 +165,7 @@ try {
   await candidate.waitFor()
   assert.deepEqual(await requests(), [...afterFirst, url])
   assert.deepEqual(await webQueries(), [{ query: title }, { query: short }])
+  assert.deepEqual(await instance.evaluate(() => globalThis.webModels), ['gpt-6.2-sol', 'gpt-6-luna'])
   await clear()
 
   // A pasted URL bypasses discovery. An explicit Add by name uses it, then

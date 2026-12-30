@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import {
+  ChevronDown,
   ChevronRight,
   Cloud,
   CloudUpload,
@@ -13,6 +14,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import models from '../desktop/models.json'
 export const api = async (name, ...args) => {
   const res = await window.shelf.call(name, ...args)
   if (res.error) throw Error(res.error)
@@ -143,7 +145,30 @@ export function LocationDialog({ state, close, onState, onZotero }) {
     </Modal>
   )
 }
-export function Account({ account, update, report }) {
+export function ModelPicker({ model, report }) {
+  const current = models.find((m) => m.id === model.value) || models.find((m) => m.name === 'Terra')
+  return (
+    <span className="model-picker">
+      <span aria-hidden="true">{current.name}</span>
+      <ChevronDown aria-hidden="true" />
+      <select
+        aria-label="AI model"
+        title={'AI model · ' + current.name + ' ' + current.version}
+        value={current.id}
+        aria-busy={model.pending}
+        aria-disabled={model.pending}
+        onChange={(e) => model.change(e.target.value, report)}
+      >
+        {models.map(({ id, name, version }) => (
+          <option key={id} value={id}>
+            {name} {version}
+          </option>
+        ))}
+      </select>
+    </span>
+  )
+}
+export function Account({ account, update, report, children }) {
   const status = account.status
   const signed = status === 'signedIn',
     pending = status === 'pending',
@@ -178,10 +203,11 @@ export function Account({ account, update, report }) {
         {wait ? <Spin /> : signed ? 'Sign out' : pending ? 'Cancel' : 'Sign in with ChatGPT'}
       </button>
       {account.error && <p className="error">{account.error}</p>}
+      {children}
     </div>
   )
 }
-export function Preferences({ state, onState, close, report, update, forget, onCheck }) {
+export function Preferences({ state, model, onState, close, report, update, forget, onCheck }) {
   const [name, setName] = useState(state.profile.name),
     [error, setError] = useState('')
   async function set(command, value) {
@@ -260,7 +286,15 @@ export function Preferences({ state, onState, close, report, update, forget, onC
           ))}
           <p className="hint">Disconnecting leaves the folder and its contents in place.</p>
         </div>
-        <Account account={state.account} update={update} report={report} />
+        <Account account={state.account} update={update} report={report}>
+          <div className="line between model-setting">
+            <div>
+              <b>AI model</b>
+              <p>Used for new requests, including metadata fixes.</p>
+            </div>
+            <ModelPicker model={model} report={setError} />
+          </div>
+        </Account>
         {error && (
           <p role="alert" className="error">
             {error}

@@ -58,6 +58,8 @@ function App() {
     [modal, show] = useState(null),
     [panel, tab] = useState('Details'),
     [fixStatus, setFixStatus] = useState(null),
+    [savedModel, setSavedModel] = useState(''),
+    [pendingModel, setPendingModel] = useState(''),
     [toast, tell] = useState(''),
     [busy, wait] = useState(''),
     [dirty, setDirty] = useState(false),
@@ -205,9 +207,14 @@ function App() {
     }
     show({ editor: initial })
   }
-  async function incoming() {
-    if (!s || modal || busy || dirty || processing.current || (!s.active && backlog.current.length))
+  async function incoming({ fromDrop = false } = {}) {
+    if (!s || modal || busy || dirty) return
+    if (!s.active && backlog.current.length) {
+      // Offer the chooser on a new drop, without reopening it on every poll after Cancel.
+      if (fromDrop) show('folder')
       return
+    }
+    if (processing.current) return
     processing.current = true
     try {
       const clip = backlog.current.shift() || (await api('pop'))
@@ -227,6 +234,7 @@ function App() {
     }
   }
   actions.current = {
+    libraryId: s?.libraryId,
     incoming,
     refresh,
     applyResults,
@@ -325,6 +333,25 @@ function App() {
         {toast || 'Opening PaperLedge…'}
       </div>
     )
+  // A late library refresh can carry the model from before a successful change.
+  const activeModel = savedModel || s.model
+  const model = {
+    value: pendingModel || activeModel,
+    pending: !!pendingModel,
+    async change(id, report) {
+      if (pendingModel || id === activeModel) return
+      report?.('')
+      setPendingModel(id)
+      try {
+        setSavedModel(await api('model', id))
+      } catch (e) {
+        const showError = report || notify
+        showError(e.message || 'Couldn’t change the AI model.')
+      } finally {
+        setPendingModel('')
+      }
+    },
+  }
   const active = s.locations.find((l) => l.root === s.active)
   const close = () => show(null)
   const importZotero = () => guard() && show('zotero')
@@ -360,21 +387,46 @@ function App() {
     e.preventDefault()
     setDrag(false)
     if (modal || busy) return
-    const receiver = assistant.current
-    const files = []
-    for (const file of e.dataTransfer.files) {
+    // Finder's file list is only available during the drop event. Keep the
+    // individual files and the destination while we read their metadata.
+    const files = Array.from(e.dataTransfer.files)
+    const { libraryId } = s
+    const errors = []
+    let copied = 0,
+      existing = 0
+    for (const file of files) {
       try {
-        const r = await window.shelf.drop(file)
-        if (r.error) notify(r.error)
-        else if (r.value.token) files.push(r.value)
-        else backlog.current.push(r.value)
-      } catch (e) {
-        notify(e.message)
+        const { value, error } = await window.shelf.drop(file)
+        if (error) throw Error(error)
+        if (!value.token || !libraryId) {
+          // Safari clips and PDFs without a destination still need review.
+          backlog.current.push(value)
+          continue
+        }
+        // The chat bar's handle changes on redraw. Only the library ID
+        // identifies the destination, and the main process checks it again.
+        if (actions.current.libraryId !== libraryId) {
+          errors.push('Library changed. Drop the remaining PDFs into the intended library.')
+          break
+        }
+        const saved = await api('add', libraryId, value, value.token)
+        if (saved.duplicate && !saved.attached) existing++
+        else copied++
+        actions.current.complete(saved)
+      } catch (error) {
+        errors.push(file.name + ' — ' + error.message)
       }
     }
-    if (receiver === assistant.current) receiver?.files(files)
-    else if (files.length) notify('You switched libraries. Drop the PDF again to review it here.')
-    incoming()
+    if (copied + existing > 1 || errors.length) {
+      const summary = []
+      if (copied)
+        summary.push('Copied ' + copied + (copied === 1 ? ' PDF' : ' PDFs') + ' to ' + active.name)
+      if (existing) summary.push(existing + ' already in the library')
+      if (errors.length) summary.push(errors[0])
+      if (errors.length > 1) summary.push(errors.length - 1 + ' more failed')
+      notify(summary.join(' · '))
+    }
+    actions.current.incoming({ fromDrop: true })
   }
   const openItem = (item) =>
     perform(() =>
@@ -386,7 +438,11 @@ function App() {
       data-dirty={dirty}
       onDragOver={(e) => {
         e.preventDefault()
-        if (e.dataTransfer.types.includes('Files')) setDrag(true)
+        if (e.dataTransfer.types.includes('Files')) {
+          const ready = !modal && !busy
+          e.dataTransfer.dropEffect = ready ? 'copy' : 'none'
+          setDrag(ready)
+        }
       }}
       onDragLeave={(e) => {
         if (!e.relatedTarget) setDrag(false)
@@ -767,6 +823,7 @@ function App() {
           ref={assistant}
           key={s.libraryId}
           state={s}
+          model={model}
           items={items}
           selected={it}
           filtered={!!(query || tag || folder || cat || matches)}
@@ -808,6 +865,7 @@ function App() {
       {modal === 'settings' && (
         <Preferences
           state={s}
+          model={model}
           onState={receive}
           update={update}
           close={close}
@@ -823,7 +881,18 @@ function App() {
           {busy || toast}
         </div>
       )}
-      {drag && <div className="drag">Drop PDFs or Safari clips here</div>}
+      {drag && (
+        <div className="drag">
+          {active ? (
+            <>
+              Drop PDFs to copy them into {active.name}
+              <small>Safari clips open for review</small>
+            </>
+          ) : (
+            'Drop PDFs or Safari clips here to choose a library'
+          )}
+        </div>
+      )}
     </div>
   )
 }

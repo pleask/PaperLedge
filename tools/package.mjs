@@ -45,6 +45,8 @@ const [out] = await packager({
   icon: resolve('work/Shelf.icns'),
   prune: false,
   asar: true,
+  // Verify the cached archive with the checksums shipped in the pinned Electron package.
+  download: { checksums: JSON.parse(readFileSync('node_modules/electron/checksums.json', 'utf8')) },
   extendInfo: {
     NSHighResolutionCapable: true,
     CFBundleURLTypes: [

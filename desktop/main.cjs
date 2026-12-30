@@ -9,7 +9,7 @@ const { promisify } = require('node:util')
 const exec = promisify(require('node:child_process').execFile)
 const { pathToFileURL } = require('node:url')
 const { markdownLocation, openLocation } = require('./locations.cjs')
-const { Library, webURL, hash, bib, pdfCheck, clean } = require('./library.cjs')
+const { Library, webURL, doi, hash, bib, pdfCheck, clean } = require('./library.cjs')
 const { prepareSnapshot, maxEnvelope } = require('./archive.cjs')
 const { parseCapture, parseClipFile, download, lookup, fetchPDF, publicURL } = require('./import.cjs')
 const { textOf } = require('./research.cjs')
@@ -23,6 +23,8 @@ if (testing) {
   app.dock?.hide()
 }
 const home = app.getPath('userData')
+const modelPreference = require('./models.cjs').modelPreference(home)
+const { codexJson } = require('./rank.cjs')
 const helper = (name) =>
   app.isPackaged
     ? path.join(process.resourcesPath, '../Helpers', name)
@@ -122,6 +124,7 @@ const driveRoot = () => {
 function state() {
   return {
     ...prefs,
+    model: modelPreference.get(),
     libraryId: library ? hash(library.root) : '',
     locations: prefs.locations.map((p) => ({
       root: p,
@@ -223,7 +226,7 @@ async function prepareFile(file) {
   const first = doc.pages?.[0] || ''
   const match = first.match(/arxiv:\s*((?:[a-z.-]+\/)?\d{4,7}(?:\.\d{4,5})?)(?:v\d+)?/i)?.[1]
   const d =
-    first.match(/(?:doi(?:\.org\/|:)\s*)(10\.\d{4,9}\/[^\s]+)/i)?.[1]?.replace(/[.,;]+$/, '') || ''
+    first.match(/(?:doi(?:\.org\/|:)\s*)(10\.\d{4,9}\/[^\s?#]+)/i)?.[1]?.replace(/[.,;]+$/, '') || ''
   const embedded = clean(doc.title)
   const heading = (!embedded || placeholder(embedded)) && prominentHeading(doc)
   const fingerprint = hash(data)
@@ -233,9 +236,9 @@ async function prepareFile(file) {
     token,
     name,
     fingerprint,
-    title: heading || embedded || name.replace(/\.pdf$/i, '').replaceAll('_', ' '),
+    title: heading || embedded || clean(name.replace(/\.pdf$/i, '').replaceAll('_', ' ')) || name,
     author: clean(doc.author),
-    doi: d,
+    doi: doi(d),
     url: match ? 'https://arxiv.org/abs/' + match : '',
     type: 'article',
   }
@@ -458,6 +461,7 @@ handler('extension', () =>
       : path.join(__dirname, '../dist/Safari/manifest.json'),
   ),
 )
+handler('model', (id) => modelPreference.set(id))
 handler('account', (action) => {
   if (['login', 'logout', 'check', 'cancel'].includes(action)) return account[action]()
 })
@@ -582,10 +586,17 @@ handler('command', async (key, request) => {
   job = current
   const here = library
   try {
+    // Keep planning, lookups and the final answer on one model, even if
+    // the next command uses a different one.
+    const model = modelPreference.get()
     const task = {
       lib: here,
       request,
-      agent: account.state.status === 'signedIn' ? agent : null,
+      agent:
+        account.state.status === 'signedIn'
+          ? { request: (options) => agent.request({ ...options, model }) }
+          : null,
+      webRequest: (options) => codexJson({ ...options, model }),
       signal: current.signal,
       report: (text) => {
         if (!current.signal.aborted && library === here) send('progress', text)

@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { Prompt } from './Prompt.jsx'
-import { api, Account, Spin } from './forms.jsx'
+import { api, Account, ModelPicker, Spin } from './forms.jsx'
 import { chosenNumber as chosenIndex, lookupPhrase } from '../desktop/search.cjs'
 
 const hostname = (url) => {
@@ -201,6 +201,7 @@ function summary(r) {
 const AgentBar = forwardRef(function AgentBar(
   {
     state,
+    model,
     selected,
     items,
     filtered,
@@ -502,7 +503,6 @@ const AgentBar = forwardRef(function AgentBar(
   useImperativeHandle(ref, () => ({
     compose,
     fixMetadata,
-    files: showFiles,
     find: (text) => compose(text, true),
     web: (text) => run(text, 'web', true),
     focus: () => compose(),
@@ -938,6 +938,7 @@ const AgentBar = forwardRef(function AgentBar(
               {notes ? ' + notes' : ''}
             </button>
           )}
+          <ModelPicker model={model} />
           {!expanded && !!(turns.length || busy) && (
             <button type="button" className="icon" aria-label="Show chat" onClick={() => expand(true)}>
               {busy ? <Spin /> : <History />}
