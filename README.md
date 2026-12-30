@@ -2,7 +2,7 @@
 
 PaperLedge is a Mac reference manager that keeps your library in an ordinary folder. Save a paper and you’ll find its PDF, citation details and Markdown notes together in Finder. You can share the folder through Google Drive, iCloud Drive or Dropbox and read the papers in whichever app you like.
 
-**[Download PaperLedge for Apple silicon](https://github.com/pleask/PaperLedge/releases/download/v0.5.2/PaperLedge-0.5.2-Mac-arm64.zip)** · [User guide](docs/guide.md) · [Safari extension](docs/safari.md) · [Build from source](docs/development.md)
+**[Download PaperLedge for Apple silicon](https://github.com/pleask/PaperLedge/releases/download/v0.5.7/PaperLedge-0.5.7-Mac-arm64.zip)** · [User guide](docs/guide.md) · [Safari extension](docs/safari.md) · [Build from source](docs/development.md)
 
 https://github.com/user-attachments/assets/43e96cc1-f79d-40d6-86fd-41bf74a79f48
 
