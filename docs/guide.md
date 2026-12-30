@@ -1,6 +1,6 @@
-# Using PaperLedge on a Mac
+# Using PaperLedge on Linux and macOS
 
-A PaperLedge library is a folder in Finder. Each reference has its own subfolder containing the bibliographic details, any attachments and the notes people have saved there. You can open an existing Papis library or create one without installing Papis.
+A PaperLedge library is an ordinary folder on your computer. Each reference has its own subfolder containing the bibliographic details, any attachments and the notes people have saved there. You can open an existing Papis library or create one without installing Papis.
 
 [Get PaperLedge](../README.md) · [Import from Zotero](#import-from-zotero) · [Search and ask questions](#search-and-ask-questions) · [Fix metadata](#fix-reference-metadata) · [Share a library](#share-a-library) · [Troubleshooting](#troubleshooting)
 
@@ -8,12 +8,12 @@ A PaperLedge library is a folder in Finder. Each reference has its own subfolder
 
 ## Try it with one paper
 
-You can do this offline, without a ChatGPT account.
+You can do this offline, without a ChatGPT account. For the keyboard shortcuts below, use **Ctrl** on Linux wherever you see **⌘**. For example, **⇧⌘N** is **Ctrl+Shift+N**.
 
 1. Open PaperLedge and choose **Open or create a library**. In the folder picker, click **New Folder**, give it a name such as “Fieldwork” and click **Use this folder**.
-2. Drag a PDF from Finder into the window. PaperLedge copies it into the active library and reads its details locally. Click **Edit** to change the title or add tags such as `Methods, To read`.
+2. Drag a PDF from your file manager into the window. PaperLedge copies it into the active library and reads its details locally. Click **Edit** to change the title or add tags such as `Methods, To read`.
 3. Double-click the reference to open the PDF. Back in PaperLedge, click **Notes**, choose **Add note** if the editor is closed, type a reminder and press **⌘S**. Hover over the notebook icon in the list to preview what you wrote.
-4. Choose **Details → Show in Finder**. You should see the copy of your PDF, an `info.yaml` file with the reference details and a Markdown file containing your note. The original PDF stays where you found it.
+4. Choose **Details → Show in folder** (**Show in Finder** on Mac). You should see the copy of your PDF, an `info.yaml` file with the reference details and a Markdown file containing your note. The original PDF stays where you found it.
 
 If the same PDF is already in your library, PaperLedge opens the existing reference. If it finds a matching DOI or URL on a reference with no PDF, it attaches the copy there.
 
@@ -23,7 +23,7 @@ If you already have a folder of loose PDFs, open a new library and drag the PDFs
 
 ## Import from Zotero
 
-PaperLedge copies a personal or group library from the Zotero data on your Mac. The import leaves Zotero unchanged and works without signing in.
+PaperLedge copies a personal or group library from your local Zotero data. The import leaves Zotero unchanged and works without signing in.
 
 1. In Zotero, download the attachments you want to bring across. If you're unsure what a group library contains, choose a private destination for your first import.
 2. In PaperLedge, choose **Library → Import from Zotero…**. If the app can't find the right database, use **Choose Zotero folder…** or **Change source**. In Zotero, **Settings → Advanced → Show Data Directory** reveals the folder containing `zotero.sqlite`.
@@ -41,7 +41,7 @@ Existing entries keep their PaperLedge edits, notes and folder assignments. Late
 
 ## Search and ask questions
 
-Press **⌘F** or **⌘J** to focus the bar at the bottom. Type part of a title or a surname for up to five suggestions, without changing the main list. Suggestions run on your Mac and also match tags, years, abstracts, identifiers and words in saved links. For an address ending in `shorebird-survey-methods`, try `shorebird survey`.
+Press **⌘F** or **⌘J** to focus the bar at the bottom. Type part of a title or a surname for up to five suggestions, without changing the main list. Suggestions run locally and also match tags, years, abstracts, identifiers and words in saved links. For an address ending in `shorebird-survey-methods`, try `shorebird survey`.
 
 | To do this                             | Use                                                                   |
 | -------------------------------------- | --------------------------------------------------------------------- |
@@ -55,7 +55,7 @@ A library search shows its results in the main list. To search one folder, selec
 
 ### Search the library or look online
 
-- **Search saved references.** Send `Find shorebird survey` to search your library. ChatGPT can interpret descriptions when you’re signed in. To keep this search on your Mac, choose a suggestion directly or search while signed out.
+- **Search saved references.** Send `Find shorebird survey` to search your library. ChatGPT can interpret descriptions when you’re signed in. To keep this search on your computer, choose a suggestion directly or search while signed out.
 - **Look online.** If there’s no close match, click **Search online** when it appears, or press **Tab** then **Enter**. You can also send `Find online shorebird survey methods`. Scholarly catalogues work while signed out. Sign in with ChatGPT to search the wider web. Where available, use **Preview** or click the source domain to check the article.
 - **Add a reference.** Send a DOI, arXiv ID, public HTTPS link or a title such as `Add Counting Shorebirds in Estuaries`. Check the match and destination before choosing **Add with PDF** or **Add to library**. Use **Review** to edit the details first. Searching alone doesn’t save anything.
 
@@ -71,14 +71,14 @@ These searches check the records in the chosen scope locally, including imported
 
 Choose **Settings → Sign in with ChatGPT** for searches by description and answers with citations. For example, send `Find the study that compared two ways to count shorebirds`. Select a result, choose **+ → Look in → Selected paper** and ask `How did the authors avoid counting the same bird twice?` Expand a citation to check the supporting passage.
 
-Click the model name beside the send button or open **Settings → AI model**. Choose **Astra 6.3**, **Sol 6.2**, **Terra 6.1** (the default) or **Luna 6**. PaperLedge remembers your choice on this Mac, independently of PaperPane and anyone sharing your library. Your choice applies to new requests, including AI searches and **Fix**. An answer in progress stays with the original model.
+Click the model name beside the send button or open **Settings → AI model**. Choose **Astra 6.3**, **Sol 6.2**, **Terra 6.1** (the default) or **Luna 6**. PaperLedge remembers your choice on this computer, independently of PaperPane and anyone sharing your library. Your choice applies to new requests, including AI searches and **Fix**. An answer in progress stays with the original model.
 
 For large libraries, PaperLedge can shortlist up to 120 records and read passages from up to six sources for an answer. PDF extraction covers up to 160 pages and 1.5 million characters. Scans need a text layer for search. It can miss papers or passages. Narrow the scope and ask again if a relevant source is absent.
 
 ## Add and organise references
 
 - **A record by hand.** Press **⇧⌘N**. Separate authors with `and` and tags with commas. Use **Choose PDF** to include a local file. To attach one later, select the record and click **Attach PDF**.
-- **A webpage or passage.** The [Safari guide](safari.md) explains how to save a snapshot or a selection. In **Details**, **Source** opens the live site and **Open snapshot** opens a saved copy in PaperPane 0.7 or later. With an older reader, choose **Include page text** in Safari to keep a Markdown copy in **Notes**.
+- **A webpage or passage.** The [Chrome](chrome.md) and [Safari](safari.md) guides explain how to save a snapshot or a selection. In **Details**, **Source** opens the live site and **Open snapshot** opens a saved copy in PaperPane 0.7 or later. With an older reader, choose **Include page text** in your browser to keep a Markdown copy in **Notes**.
 - **Folders and tags.** Select a folder to see its contents and subfolders. Click a chevron to fold a branch without changing the list. Use **Details → Edit** to add tags, then click a tag to see the papers that share it.
 - **Citations.** In **Details**, click the citation key to copy it, or **BibTeX** for the whole entry. **Export** saves the current list as a BibTeX file. Choose **All references** first if you want the entire library.
 
@@ -86,7 +86,7 @@ For large libraries, PaperLedge can shortlist up to 120 records and read passage
 
 Select a reference and open **Details**. If it has several PDFs, choose the one with the title page. Click the **Fix** wand beside **Edit** (PaperLedge 0.5.5 or later).
 
-PaperLedge checks the selected PDF, a saved webpage or the publication record. If you’re signed in, [ChatGPT can help identify the authors and publication details](#what-leaves-your-mac). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
+PaperLedge checks the selected PDF, a saved webpage or the publication record. If you’re signed in, [ChatGPT can help identify the authors and publication details](#what-leaves-your-computer). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
 
 In this example, PaperLedge finds the title, three authors and publication details on the first page of a fictional report. It also replaces the citation key generated from the URL with `reed2025survey`.
 
@@ -106,17 +106,17 @@ With PaperLedge 0.5.3 and PaperPane 0.7.3 or later, click the **page number** be
 
 To add a link of your own, select words in the note editor, choose **Link page** and enter the page number shown in the PDF reader. If there are several PDFs, choose the attachment too. Click **Insert**, then **Save note**. With no text selected, the page number becomes the link. A link such as `[Table 2](paper.pdf#page=6)` works when the note and attachment move together.
 
-A note about the whole reference has no automatic page link. If the document or its annotation export has changed, PaperLedge keeps the text available and avoids guessing the position. Only notes shared with the folder appear here. PaperPane’s private notebook stays on your Mac.
+A note about the whole reference has no automatic page link. If the document or its annotation export has changed, PaperLedge keeps the text available and avoids guessing the position. Only notes shared with the folder appear here. PaperPane’s private notebook stays on your computer.
 
 ## Choose a reader and decide where notes go
 
-PaperLedge opens PDFs in PaperPane if installed, otherwise in the Mac's default reader. To try another app once, use the arrow beside **Open in…**. To change your preference for PaperLedge, use **Settings → PDF reader → Choose app…**. This leaves the Mac's default unchanged.
+PaperLedge opens PDFs in PaperPane if installed, otherwise in your system default reader. To try another app once, use the arrow beside **Open in…**. To change your preference for PaperLedge, use **Settings → PDF reader**. On Linux, **Choose executable…** lets you select a trusted reader program, such as `/usr/bin/evince`. On Mac, use **Choose app…**. This leaves your system default unchanged.
 
-| Where you write                           | Who can read it                                                                                           |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| PaperLedge → **Notes** → **Save note**    | Everyone with access to the library folder.                                                               |
-| PaperPane → **Save beside each document** | Everyone with access to the document folder. These annotations also appear in PaperLedge's **Notes** tab. |
-| PaperPane → **Keep on this Mac**          | The annotations stay local to PaperPane on this Mac.                                                      |
+| Where you write                                               | Who can read it                                                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| PaperLedge → **Notes** → **Save note**                        | Everyone with access to the library folder.                                                               |
+| PaperPane → **Save beside each document**                     | Everyone with access to the document folder. These annotations also appear in PaperLedge's **Notes** tab. |
+| PaperPane → **Keep on this computer** or **Keep on this Mac** | The annotations stay local to PaperPane on this computer.                                                 |
 
 To see imported Zotero highlights on the page or share new annotations, use **PaperPane 0.7 or later**. In **Notes**, **Share new notes** changes where future annotations go. Existing private annotations stay private. You can also read imported notes and comments in PaperLedge’s **Notes** tab.
 
@@ -124,18 +124,20 @@ Other PDF readers open the original PDF. To give someone a copy showing the sepa
 
 ## Share a library
 
-1. Put the whole library folder in Google Drive for desktop, iCloud Drive, Dropbox or another location that syncs through Finder. Keep a backup, especially before moving an existing library.
+1. Put the whole library folder in a folder synced by Nextcloud, Dropbox, Google Drive, iCloud Drive or another provider. Keep a backup, especially before moving an existing library.
 2. Share that folder through your storage provider. Give edit access to people who will contribute. **Anyone with read access can see the documents and saved notes.**
-3. Each person opens the same synced folder in PaperLedge using **+** beside **Libraries**, then **Google Drive** or **Other cloud storage**. Open the existing folder once it has synced. A separate Zotero import would make another library.
-4. Each person should check **Settings → Note author** before adding references or writing notes. Each installation writes its own Markdown file per reference. Using the same display name on a second Mac doesn't merge the files.
+3. Each person opens the same synced folder in PaperLedge using **+** beside **Libraries**, then **Synced folder** on Linux or **Google Drive** or **Other cloud storage** on Mac. Open the existing folder once it has synced. A separate Zotero import would make another library.
+4. Each person should check **Settings → Note author** before adding references or writing notes. Each installation writes its own Markdown file per reference. Using the same display name on a second computer doesn't merge the files.
 
 Your storage provider handles permissions, syncing and file recovery. Make the library available offline before travelling. If two people edit the same reference details at once, the changes may conflict. Keep a copy of your draft before reloading a changed record.
 
 To remove a folder from the sidebar, open **Settings → Connected folders → Disconnect**. The files stay on disk and sharing permissions stay in place.
 
-## What leaves your Mac
+<a id="what-leaves-your-mac"></a>
 
-- **Local work.** Previewing suggestions, importing from Zotero, checking a library and reading a local PDF's details run on your Mac. A synced folder still follows your storage provider's settings.
+## What leaves your computer
+
+- **Local work.** Previewing suggestions, importing from Zotero, checking a library and reading a local PDF's details run locally. A synced folder still follows your storage provider's settings.
 - **Online lookups.** Online searches by title can send your query to OpenAlex or Crossref. When you’re signed in, `Add` can search the web for articles such as blog posts and reports or when a catalogue has no close match. The web search receives the query without your library, notes or chat history. Leave private details out of it. PaperLedge contacts websites to check results or open links you supply. A single-reference repair can look up a DOI or arXiv ID. If an entry lacks a readable local copy, **Fix** can fetch its public source link. Group title repairs run locally.
 - **ChatGPT.** Signed-in requests can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. ChatGPT may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** while signed in, PaperLedge can send the opening text of the selected PDF or webpage (up to 1,600 characters), its byline and the source domain. Fix excludes your notes and conversation.
 
@@ -143,13 +145,13 @@ Only use online features with material you have permission to share. PaperLedge 
 
 ## Troubleshooting
 
-| What happened                                      | What to check                                                                                                                                   |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| A colleague's change hasn't appeared.              | Check the folder path, wait for your storage provider to finish syncing and press **⌘R**.                                                       |
-| Fix couldn’t verify the details.                   | Use **Attach PDF** to add a copy with a readable title page or **Edit** to enter a DOI, then click [**Fix**](#fix-reference-metadata) again.    |
-| A PDF won't download.                              | Choose **Without PDF** and **Add to library**, then use **Attach PDF** with a copy you have access to.                                          |
-| A question misses text in a PDF.                   | PaperLedge reads the first PDF on the record, up to 160 pages and 1.5 million characters. Scanned pages may need text recognition first.        |
-| Notes are missing after a move.                    | Check that the companion Markdown and JSON files travelled with the document. A different version of the PDF can prevent annotations appearing. |
-| A file is missing or a citation key appears twice. | Choose **Library → Check library…**. The check leaves files unchanged. Use **Show in Finder** to inspect a flagged entry, then **Check again**. |
+| What happened                                      | What to check                                                                                                                                                         |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A colleague's change hasn't appeared.              | Check the folder path, wait for your storage provider to finish syncing and press **⌘R**.                                                                             |
+| Fix couldn’t verify the details.                   | Use **Attach PDF** to add a copy with a readable title page or **Edit** to enter a DOI, then click [**Fix**](#fix-reference-metadata) again.                          |
+| A PDF won't download.                              | Choose **Without PDF** and **Add to library**, then use **Attach PDF** with a copy you have access to.                                                                |
+| A question misses text in a PDF.                   | PaperLedge reads the first PDF on the record, up to 160 pages and 1.5 million characters. Scanned pages may need text recognition first.                              |
+| Notes are missing after a move.                    | Check that the companion Markdown and JSON files travelled with the document. A different version of the PDF can prevent annotations appearing.                       |
+| A file is missing or a citation key appears twice. | Choose **Library → Check library…**. The check leaves files unchanged. Use **Show in folder** or **Show in Finder** to inspect a flagged entry, then **Check again**. |
 
 For build instructions and test commands, see the [development guide](development.md).

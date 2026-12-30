@@ -1,5 +1,5 @@
 // Optional end-to-end test with the two built sibling checkouts. Run after
-// the WebKit suite so it can consume the clip created by the popup.
+// the WebKit suite, or pass --chrome after testing the Chrome extension.
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { mkdtemp, rm, readFile, writeFile, readdir } from 'node:fs/promises'
@@ -7,6 +7,8 @@ import assert from 'node:assert/strict'
 import { Library } from '../desktop/library.cjs'
 
 const root = await mkdtemp(resolve('work/research-'))
+const chrome = process.argv.includes('--chrome')
+const browser = chrome ? 'Chrome' : 'Safari'
 const pane = resolve(process.env.PAPERPANE || '../PaperPane')
 const errors = []
 const onError = (e) => errors.push(e.message)
@@ -33,8 +35,11 @@ try {
   }, root)
   await shelf.locator('.welcome .locations button').last().click()
   await shelf.getByText('Add your first reference').waitFor()
-  await notify(ledge, resolve('work/webkit-snapshot.shelfclip'))
-  await shelf.getByText('Save from Safari').waitFor()
+  await notify(
+    ledge,
+    resolve(chrome ? 'work/chrome-snapshot.shelfclip' : 'work/webkit-snapshot.shelfclip'),
+  )
+  await shelf.getByText('Save from ' + browser).waitFor()
   assert.equal(await shelf.getByRole('checkbox', { name: /offline snapshot/ }).isChecked(), true)
   await shelf.getByRole('button', { name: 'Save reference' }).click()
   await shelf.getByRole('button', { name: 'Open snapshot' }).waitFor()
@@ -49,7 +54,10 @@ try {
   assert.ok(file.startsWith(root + '/') && file.endsWith('/snapshot.html'))
   const html = await readFile(file, 'utf8')
   assert.match(html, /data:image\/png;base64,/)
-  assert.doesNotMatch(html, /script>|TestPrivateInput|<input|Hidden|Not here|Ignore this/)
+  assert.doesNotMatch(
+    html,
+    /script>|TestPrivateInput|Private draft|Private phrase|<input|Hidden|Not here|Ignore this/,
+  )
   await shelf.screenshot({ path: 'work/offline-record.png', scale: 'css' })
   await shelf.getByRole('button', { name: 'Notes', exact: true }).click()
   reader = await electron.launch({ cwd: pane, args: [pane, '--hidden-test'] })
@@ -64,17 +72,19 @@ try {
   )
   await notify(reader, file)
   const article = page.locator('.mainview.web-view[data-ready=true] .web-content')
-  const text = article.getByText('Some text', { exact: true })
+  const text = article.getByText(chrome ? 'Some text outside the selection' : 'Some text', {
+    exact: true,
+  })
   await text.waitFor()
-  await article.getByRole('heading', { name: 'Headline' }).waitFor()
-  const image = article.getByRole('img', { name: 'Picture' })
+  await article.getByRole('heading', { name: chrome ? 'The colours of the sky' : 'Headline' }).waitFor()
+  const image = article.getByRole('img', { name: chrome ? 'Diagram' : 'Picture' })
   await image.waitFor()
   assert.ok(
     await image.evaluate(async (el) => {
       await el.decode()
       return el.src.startsWith('data:image/png;base64,') && el.naturalWidth > 0
     }),
-    'The Safari snapshot decodes the embedded image while offline',
+    browser + ' decodes the embedded image while offline',
   )
   assert.equal(await page.locator('.mainview .textLayer, .mainview canvas').count(), 0)
   await text.evaluate((el) => {
@@ -164,7 +174,8 @@ try {
     )
   assert.deepEqual(errors, [])
   console.log(
-    'Safari clip → PaperLedge → PaperPane → shared highlight, edit, trash, restore, second reader and private-by-default evidence checks passed.',
+    browser +
+      ' clip → PaperLedge → PaperPane → shared highlight, edit, trash, restore, second reader and private-by-default evidence checks passed.',
   )
 } catch (e) {
   for (const [name, window] of Object.entries({ page, shelf }))

@@ -845,7 +845,7 @@ const AgentBar = forwardRef(function AgentBar(
                 }}
               >
                 <PenLine />
-                Manual entry <kbd>⇧⌘N</kbd>
+                Manual entry <kbd>{window.shelf.platform === 'darwin' ? '⇧⌘N' : 'Ctrl+Shift+N'}</kbd>
               </button>
             </div>
             {active && (

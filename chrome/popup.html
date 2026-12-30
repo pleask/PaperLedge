@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Save to PaperLedge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <svg aria-hidden="true" width="25" height="25" viewBox="0 0 32 32">
+        <rect x="2" y="5" width="6" height="22" rx="1.5" fill="#faf3ed" />
+        <rect x="10" y="2" width="6" height="25" rx="1.5" fill="#d6bada" />
+        <path
+          fill="#ffb37d"
+          d="M17 7Q16.5 5.5 18 5L21.5 4Q23 3.5 23.5 5L30 24Q30.5 25.5 29 26L25.5 27Q24 27.5 23.5 26Z"
+        />
+      </svg>
+      PaperLedge
+      <span id="kind"></span>
+    </header>
+    <main>
+      <section hidden>
+        <div id="source"></div>
+        <h1 dir="auto"></h1>
+        <div id="byline" dir="auto"></div>
+        <label hidden id="passage">
+          <input type="checkbox" id="include" />
+          <span><b></b><small dir="auto"></small></span>
+        </label>
+        <label hidden id="offline">
+          <input type="checkbox" id="snapshot" />
+          <span>
+            <b>Keep an offline snapshot</b>
+            <small>Include article text and available images.</small>
+          </span>
+        </label>
+        <a id="open" class="primary" hidden>Review in PaperLedge</a>
+        <button type="button">Download clip</button>
+      </section>
+      <p role="status">Reading this tab…</p>
+    </main>
+    <script src="metadata.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

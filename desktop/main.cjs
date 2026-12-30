@@ -16,8 +16,13 @@ const { textOf } = require('./research.cjs')
 const { prominentHeading, placeholder } = require('./titles.cjs')
 const { repairIntent, repairReferences, prepareCandidates } = require('./repair.cjs')
 const { command } = require('./command.cjs')
+const linux = process.platform === 'linux' ? require('./linux.cjs') : null
 const selfTest = process.argv.includes('--shelf-self-test')
 const testing = selfTest || (!app.isPackaged && process.argv.includes('--hidden-shelf-test'))
+// Linux delivers both files and protocol links on the command line. Keep one
+// writer per settings directory, but allow tests to use isolated profiles.
+const primary = !linux || testing || app.requestSingleInstanceLock()
+if (!primary) app.quit()
 if (testing) {
   app.setPath('userData', fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'elvet-test-')))
   app.dock?.hide()
@@ -27,7 +32,7 @@ const modelPreference = require('./models.cjs').modelPreference(home)
 const { codexJson } = require('./rank.cjs')
 const helper = (name) =>
   app.isPackaged
-    ? path.join(process.resourcesPath, '../Helpers', name)
+    ? path.join(process.resourcesPath, linux ? 'Helpers' : '../Helpers', name)
     : path.join(__dirname, '../work', name === 'codex' ? 'codex-runtime/' : '', name)
 const firstPage = (file, signal) => textOf(helper('ShelfText'), file, 1, signal)
 const page = path.join(__dirname, '../dist/index.html')
@@ -39,7 +44,7 @@ let prefs = {
   profile: { name: os.userInfo().username, id: randomUUID().slice(0, 12) },
 }
 try {
-  prefs = JSON.parse(fs.readFileSync(prefsPath, 'utf8'))
+  prefs = { ...prefs, ...JSON.parse(fs.readFileSync(prefsPath, 'utf8')) }
 } catch {}
 fs.mkdirSync(home, { recursive: true, mode: 0o700 })
 function save() {
@@ -94,9 +99,11 @@ const send = (event, data) => {
 const paperpane = () =>
   testing && !app.isPackaged && process.env.PAPERLEDGE_TEST_PANE !== undefined
     ? process.env.PAPERLEDGE_TEST_PANE || undefined
-    : ['/Applications/PaperPane.app', path.join(os.homedir(), 'Applications/PaperPane.app')].find((p) =>
-        fs.existsSync(p),
-      )
+    : linux
+      ? linux.paperpane()
+      : ['/Applications/PaperPane.app', path.join(os.homedir(), 'Applications/PaperPane.app')].find(
+          (p) => fs.existsSync(p),
+        )
 const reader = () => (prefs.reader === 'auto' ? paperpane() || 'system' : prefs.reader)
 const user = path.join(home, 'ChatGPT')
 require('./rank.cjs').useBundledRuntime(helper('codex'), user)
@@ -113,8 +120,9 @@ const account = require('./account.cjs').createAccount({
   hasProfile: () => fs.existsSync(user),
   prepareProfile: () => fs.mkdirSync(user, { recursive: true, mode: 0o700 }),
 })
-const clouds = path.join(os.homedir(), 'Library/CloudStorage')
+const clouds = linux ? os.homedir() : path.join(os.homedir(), 'Library/CloudStorage')
 const driveRoot = () => {
+  if (linux) return null
   try {
     const name = fs.readdirSync(clouds).find((n) => n.startsWith('GoogleDrive'))
     if (name) return path.join(clouds, name)
@@ -129,7 +137,7 @@ function state() {
     locations: prefs.locations.map((p) => ({
       root: p,
       name: path.basename(p),
-      drive: p.startsWith(clouds + '/') || p.includes('/Mobile Documents/'),
+      drive: !linux && (p.startsWith(clouds + '/') || p.includes('/Mobile Documents/')),
     })),
     items: library?.items || [],
     collectionFolders: library?.collectionFolders || [],
@@ -185,6 +193,7 @@ async function folder(provider) {
   if (pick.canceled) return state()
   const root = await f.realpath(pick.filePaths[0])
   if (
+    (linux && linux.systemFolders.has(root)) ||
     [
       os.homedir(),
       clouds,
@@ -253,21 +262,25 @@ async function picker() {
 }
 async function chooseReader() {
   const pick = await dialog.showOpenDialog(win, {
-    title: 'Choose a PDF reader',
-    defaultPath: '/Applications',
+    title: linux ? 'Choose a PDF reader executable' : 'Choose a PDF reader',
+    defaultPath: linux ? '/usr/bin' : '/Applications',
     properties: ['openFile'],
-    filters: [{ name: 'Application', extensions: ['app'] }],
+    ...(!linux && { filters: [{ name: 'Application', extensions: ['app'] }] }),
   })
   if (pick.canceled) return
   const file = pick.filePaths[0]
-  if (!file?.endsWith('.app') || file === path.resolve(process.execPath, '../../..'))
+  if (
+    linux
+      ? !linux.isReader(file)
+      : !file?.endsWith('.app') || file === path.resolve(process.execPath, '../../..')
+  )
     throw Error('Choose a PDF reader application.')
   return file
 }
 async function openPDF(lib, id, index, snapshot = false, once) {
   let choice = snapshot ? paperpane() : reader()
   if (once !== undefined) {
-    if (once === 'preview') choice = '/System/Applications/Preview.app'
+    if (!linux && once === 'preview') choice = '/System/Applications/Preview.app'
     else if (once === 'system') choice = 'system'
     else if (once === 'paperpane') {
       choice = paperpane()
@@ -287,29 +300,37 @@ async function openPDF(lib, id, index, snapshot = false, once) {
   if (choice === 'system') {
     const message = await shell.openPath(file)
     if (message) throw Error(message)
+  } else if (linux) {
+    await linux.openReader(choice, file)
   } else {
     if (!choice.endsWith('.app') || !fs.existsSync(choice))
       throw Error('Your reader is missing. Choose another in Settings.')
     await exec('/usr/bin/open', ['-a', choice, file])
   }
 }
+function focusWindow() {
+  if (!win || testing) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
 function inbound(value) {
-  if (pending.length > 20) return
+  if (pending.length >= 20) return
   pending.push(value)
   if (app.isReady() && !win) createWindow()
   if (ready) send('incoming', true)
-  if (win && !testing) {
-    win.show()
-    win.focus()
-  }
+  focusWindow()
 }
-app.on('open-url', (event, url) => {
-  event.preventDefault()
+function receiveURL(url) {
   try {
     inbound(parseCapture(url))
   } catch {
     inbound({ error: 'That clip could not be read.' })
   }
+}
+app.on('open-url', (event, url) => {
+  event.preventDefault()
+  receiveURL(url)
 })
 async function receive(file) {
   if (/\.shelfclip$/i.test(file)) {
@@ -324,12 +345,27 @@ async function receive(file) {
   }
   return prepareFile(file)
 }
-app.on('open-file', (e, file) => {
-  e.preventDefault()
-  void receive(file)
+function receiveFile(file) {
+  return receive(file)
     .then(inbound)
     .catch((e) => inbound({ error: e.message }))
+}
+app.on('open-file', (e, file) => {
+  e.preventDefault()
+  void receiveFile(file)
 })
+async function openArguments(argv, cwd) {
+  for (const { file, url } of linux.launchTargets(argv.slice(1), cwd)) {
+    if (url) receiveURL(url)
+    else await receiveFile(file)
+  }
+}
+if (linux) {
+  app.on('second-instance', (_e, argv, cwd) => {
+    focusWindow()
+    void openArguments(argv, cwd)
+  })
+}
 function handler(name, fn) {
   ipcMain.handle(name, async (e, ...args) => {
     if (
@@ -454,13 +490,12 @@ handler('file', async () => {
 })
 handler('drop', (file) => receive(file))
 handler('lookup', async (value) => stageCapture(await lookup(value), true))
-handler('extension', () =>
+handler('extension', (browser) => {
+  const root = app.isPackaged ? process.resourcesPath : path.join(__dirname, '../dist')
   shell.showItemInFolder(
-    app.isPackaged
-      ? path.join(process.resourcesPath, 'Safari', 'manifest.json')
-      : path.join(__dirname, '../dist/Safari/manifest.json'),
-  ),
-)
+    browser === 'chrome' ? path.join(root, 'Chrome') : path.join(root, 'Safari', 'manifest.json'),
+  )
+})
 handler('model', (id) => modelPreference.set(id))
 handler('account', (action) => {
   if (['login', 'logout', 'check', 'cancel'].includes(action)) return account[action]()
@@ -497,6 +532,7 @@ action('noteLink', async (lib, id, link) => {
   if (!destination) throw Error('This note has no saved position.')
   await openLocation(home, destination, async (file) => {
     if (testing) return send('opened', { file, choice })
+    if (linux) return linux.openReader(choice, file)
     await exec('/usr/bin/open', ['-a', choice, file])
   })
 })
@@ -632,8 +668,9 @@ function createWindow() {
     minHeight: 630,
     show: false,
     title: 'PaperLedge',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 19, y: 20 },
+    ...(linux
+      ? { icon: path.join(__dirname, '../dist/paperledge.png') }
+      : { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 19, y: 20 } }),
     backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#29232f' : '#faf9fb',
     webPreferences: {
       contextIsolation: true,
@@ -689,7 +726,7 @@ app.on('will-quit', () => {
   account.close()
 })
 app.on('window-all-closed', () => {
-  if (testing) app.quit()
+  if (linux || testing) app.quit()
 })
 app.on('activate', () => {
   if (!win && !quitting) createWindow()
@@ -789,26 +826,29 @@ async function runTest() {
   })
 }
 app.whenReady().then(async () => {
+  if (!primary) return
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: 'appMenu' },
+      ...(linux ? [] : [{ role: 'appMenu' }]),
       {
         label: 'Library',
         submenu: [
-          ['Add a paper', 'Cmd+N', 'add'],
-          ['Manual entry', 'Cmd+Shift+N', 'manual'],
-          ['Open library folder', 'Cmd+O', 'folder'],
+          ['Add a paper', 'CmdOrCtrl+N', 'add'],
+          ['Manual entry', 'CmdOrCtrl+Shift+N', 'manual'],
+          ['Open library folder', 'CmdOrCtrl+O', 'folder'],
           ['Import from Zotero…', undefined, 'zotero'],
           ['Check library…', undefined, 'check'],
-          ['Search', 'Cmd+F', 'search'],
-          ['Ask PaperLedge', 'Cmd+J', 'ask'],
-          ['Refresh', 'Cmd+R', 'refresh'],
-          ['Settings', 'Cmd+,', 'settings'],
-        ].map(([label, accelerator, value]) => ({
-          label,
-          accelerator,
-          click: () => send('shortcut', value),
-        })),
+          ['Search', 'CmdOrCtrl+F', 'search'],
+          ['Ask PaperLedge', 'CmdOrCtrl+J', 'ask'],
+          ['Refresh', 'CmdOrCtrl+R', 'refresh'],
+          ['Settings', 'CmdOrCtrl+,', 'settings'],
+        ]
+          .map(([label, accelerator, value]) => ({
+            label,
+            accelerator,
+            click: () => send('shortcut', value),
+          }))
+          .concat(linux ? [{ type: 'separator' }, { role: 'quit' }] : []),
       },
       { role: 'editMenu' },
       {
@@ -824,6 +864,7 @@ app.whenReady().then(async () => {
     ]),
   )
   if (!win && !selfTest) createWindow()
+  if (linux && !testing) void openArguments(process.argv, process.cwd())
   if (selfTest)
     await runTest().catch((e) => {
       console.error(e)

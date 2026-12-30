@@ -21,12 +21,14 @@ export const api = async (name, ...args) => {
   return res.value
 }
 export const readerName = (s) =>
-  s.activeReader === 'system'
-    ? 'System default'
-    : s.activeReader
-        .split('/')
-        .pop()
-        .replace(/\.app$/, '')
+  s.hasPaperPane && s.activeReader.endsWith('/paperpane')
+    ? 'PaperPane'
+    : s.activeReader === 'system'
+      ? 'System default'
+      : s.activeReader
+          .split('/')
+          .pop()
+          .replace(/\.app$/, '')
 export const Spin = () => <LoaderCircle className="spin" size={16} />
 export function Mark() {
   return (
@@ -68,23 +70,29 @@ export function Modal({ title, children, close, locked, wide = false }) {
 export function Locations({ state, choose, onZotero }) {
   return (
     <div className="locations">
-      <button onClick={() => choose('drive')}>
-        <Cloud />
-        <span>
-          <b>Google Drive</b>
-          <small>
-            {state.drive
-              ? 'Choose a folder in My Drive or a shared drive'
-              : 'Choose a synced Google Drive folder'}
-          </small>
-        </span>
-        <ChevronRight />
-      </button>
+      {window.shelf.platform === 'darwin' && (
+        <button onClick={() => choose('drive')}>
+          <Cloud />
+          <span>
+            <b>Google Drive</b>
+            <small>
+              {state.drive
+                ? 'Choose a folder in My Drive or a shared drive'
+                : 'Choose a synced Google Drive folder'}
+            </small>
+          </span>
+          <ChevronRight />
+        </button>
+      )}
       <button onClick={() => choose('cloud')}>
         <CloudUpload />
         <span>
-          <b>Other cloud storage</b>
-          <small>iCloud Drive, Dropbox or any synced folder</small>
+          <b>{window.shelf.platform === 'darwin' ? 'Other cloud storage' : 'Synced folder'}</b>
+          <small>
+            {window.shelf.platform === 'darwin'
+              ? 'iCloud Drive, Dropbox or any synced folder'
+              : 'Dropbox, Nextcloud or another locally synced folder'}
+          </small>
         </span>
         <ChevronRight />
       </button>
@@ -240,13 +248,16 @@ export function Preferences({ state, model, onState, close, report, update, forg
               System default
             </button>
             <button className="secondary" onClick={() => set('reader', 'choose')}>
-              Choose app…
+              {window.shelf.platform === 'darwin' ? 'Choose app…' : 'Choose executable…'}
             </button>
           </div>
         </div>
         <div>
           <h3>Note author</h3>
-          <p>Shown on new references and shared notes in PaperLedge. Each Mac writes its own notes.</p>
+          <p>
+            Shown on new references and shared notes in PaperLedge. Each installation writes its own
+            notes.
+          </p>
           <form
             className="line"
             onSubmit={(e) => {
@@ -304,6 +315,36 @@ export function Preferences({ state, model, onState, close, report, update, forg
     </Modal>
   )
 }
+export function ChromeHelp({ close }) {
+  return (
+    <Modal title="Save from Chrome" close={close}>
+      <div className="form">
+        <ol className="steps">
+          <li>
+            In Chrome, open <b>chrome://extensions</b>. Turn on <b>Developer mode</b> and click{' '}
+            <b>Load unpacked</b>.
+          </li>
+          <li>
+            Select the <b>Chrome</b> folder shown by the button below. Pin <b>Save to PaperLedge</b> in
+            Chrome’s Extensions menu.
+          </li>
+          <li>
+            Open an article and select any passage you want to keep. Click PaperLedge in the toolbar.
+            Choose <b>Review in PaperLedge</b> for a short reference or <b>Download clip</b> for text and
+            snapshots.
+          </li>
+        </ol>
+        <p className="hint">
+          Open the downloaded .shelfclip file or drag it to PaperLedge. Choose a library and review the
+          details before saving. Delete the download when you no longer need it.
+        </p>
+        <button className="secondary" onClick={() => api('extension', 'chrome')}>
+          <FolderOpen /> Show extension folder
+        </button>
+      </div>
+    </Modal>
+  )
+}
 export function SafariHelp({ close }) {
   return (
     <Modal title="Save from Safari" close={close}>
@@ -346,7 +387,7 @@ export function Editor({ initial, onDone, close, state }) {
   const [identifier, setIdentifier] = useState(initial.doi || initial.url || '')
   const [dl, setDL] = useState(!!initial.pdf && !initial.token),
     [keep, setKeep] = useState(
-      !!initial.clip && (!initial.snapshot || !!initial.fromSafari || !!initial.selection),
+      !!initial.clip && (!initial.snapshot || !!initial.fromBrowser || !!initial.selection),
     ),
     [archive, setArchive] = useState(!!initial.snapshot)
   const [working, setWorking] = useState(''),
@@ -438,7 +479,13 @@ export function Editor({ initial, onDone, close, state }) {
   }
   return (
     <Modal
-      title={editing ? 'Edit reference' : initial.fromSafari ? 'Save from Safari' : 'Add reference'}
+      title={
+        editing
+          ? 'Edit reference'
+          : initial.fromBrowser
+            ? 'Save from ' + initial.fromBrowser
+            : 'Add reference'
+      }
       close={close}
       locked={!!working}
       wide

@@ -106,7 +106,7 @@ export function LibraryCheck({ state, close }) {
                         api('reveal', state.libraryId, id).catch((e) => setError(e.message))
                       }
                     >
-                      Show in Finder
+                      {window.shelf.platform === 'darwin' ? 'Show in Finder' : 'Show in folder'}
                     </button>
                   )}
                 </div>

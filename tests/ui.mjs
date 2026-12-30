@@ -149,7 +149,7 @@ try {
   const inspector = page.locator('.record h2')
   const originalTitle = await inspector.innerText()
   await bar.fill('This draft should survive')
-  for (const key of ['Cmd+F', 'Cmd+J']) {
+  for (const key of ['CmdOrCtrl+F', 'CmdOrCtrl+J']) {
     await bar.blur()
     await shortcut(key)
     await focusBar()
@@ -197,13 +197,16 @@ try {
   await page.waitForFunction(() => !!window.lastFile)
   assert.match(await page.evaluate(() => window.lastFile.file), /paper.pdf/)
   const reader = await page.evaluate(() => window.lastFile.choice)
-  assert.ok(reader === 'system' || reader.endsWith('/PaperPane.app'))
+  assert.ok(
+    reader === 'system' ||
+      reader.endsWith(process.platform === 'darwin' ? '/PaperPane.app' : '/paperpane'),
+  )
   console.log('Default PDF destination:', reader)
   await click('Notes')
   await page.getByText('Compare the patch embeddings', { exact: false }).waitFor()
   await click('Add note')
   await page.locator('textarea[aria-label="Your note"]').fill('An important finding')
-  await shortcut('Cmd+F')
+  await shortcut('CmdOrCtrl+F')
   let warned = false
   page.once('dialog', async (dialog) => {
     warned = dialog.message().includes('unsaved note')
@@ -402,7 +405,7 @@ try {
   })
   await page.emulateMedia({ colorScheme: 'dark' })
   await see('dark')
-  await shortcut('Cmd+F')
+  await shortcut('CmdOrCtrl+F')
   await focusBar()
   await bar.fill('transfer '.repeat(52))
   await noOverflow('.toolbar', '.library-path', '.composer', '.workspace')
@@ -432,12 +435,17 @@ try {
   await click('Show chat')
   await click('Clear search')
   await click('Collapse chat')
-  await click('Safari extension')
+  await click('Chrome extension')
   await page.getByText('Review in PaperLedge', { exact: true }).waitFor()
   await click('Close')
+  if (process.platform === 'darwin') {
+    await click('Safari extension')
+    await page.getByText('Review in PaperLedge', { exact: true }).waitFor()
+    await click('Close')
+  }
   assert.equal(await page.locator('.row').count(), 7)
   assert.deepEqual(errors, [])
-  console.log('Passed hidden Mac UI workflows with isolated settings and temporary libraries.')
+  console.log('Passed hidden UI workflows with isolated settings and temporary libraries.')
 } finally {
   try {
     const p = await app.firstWindow({ timeout: 900 })

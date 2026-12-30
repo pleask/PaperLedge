@@ -93,7 +93,7 @@ async function snapshot(root, signal, read) {
       }
       if (e.code === 'ERR_SQLITE_ERROR' || e.code === 'ERR_SQLITE_DENIED') throw Error(invalid)
       if (e.code === 'ENOSPC')
-        throw Error('Free up space on this Mac for a temporary copy of Zotero’s database.')
+        throw Error('Free up space on this computer for a temporary copy of Zotero’s database.')
       throw e
     } finally {
       try {

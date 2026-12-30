@@ -252,6 +252,9 @@ nav {
   font: 520 25px/1 var(--serif);
   letter-spacing: -0.55px;
 }
+.brand:first-child {
+  padding-top: 24px;
+}
 .brand svg {
   width: 29px;
   height: 29px;

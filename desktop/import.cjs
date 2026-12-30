@@ -54,7 +54,7 @@ async function download(value, limit = 4000000, signal = AbortSignal.timeout(220
         lookup: (_host, _opts, cb) => cb(null, found.address, 4),
         headers: {
           'Accept-Encoding': 'identity',
-          'User-Agent': 'PaperLedge/0.5 (macOS research library)',
+          'User-Agent': 'PaperLedge/0.5 (research library)',
           Accept: '*/*',
         },
       },
@@ -68,7 +68,9 @@ async function download(value, limit = 4000000, signal = AbortSignal.timeout(220
   }
   if (res.statusCode !== 200) {
     res.destroy()
-    throw Error('The site returned HTTP ' + res.statusCode + '. Try clipping in Safari or attach a PDF.')
+    throw Error(
+      'The site returned HTTP ' + res.statusCode + '. Try the browser extension or attach a PDF.',
+    )
   }
   const parts = []
   let size = 0
@@ -207,6 +209,8 @@ function parseCapture(value) {
   }
   if (!webURL(obj?.url)) throw Error('Clips must have a web address.')
   const result = {
+    // Display label only. Legacy captures come from Safari.
+    fromBrowser: obj.browser === 'chrome' ? 'Chrome' : 'Safari',
     url: webURL(obj.url),
     title: clean(obj.title) || obj.url,
     author: clean(obj.author, 5000),

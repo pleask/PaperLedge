@@ -106,7 +106,7 @@ export function ZoteroDialog({ close, onState }) {
   const [db, setDb] = useState(null),
     [id, chooseId] = useState(''),
     [plan, setPlan] = useState(null),
-    [busy, wait] = useState('Looking for Zotero on this Mac…'),
+    [busy, wait] = useState('Looking for Zotero on this computer…'),
     [progress, showProgress] = useState(null),
     [copyPrivate, setCopyPrivate] = useState(false),
     [result, setResult] = useState(null),
@@ -126,7 +126,7 @@ export function ZoteroDialog({ close, onState }) {
     showProgress(null)
     wait(
       {
-        default: 'Looking for Zotero on this Mac…',
+        default: 'Looking for Zotero on this computer…',
         list: 'Opening the data folder…',
         preview: 'Reading references and notes…',
         linked: 'Checking linked documents…',
@@ -335,7 +335,7 @@ export function ZoteroDialog({ close, onState }) {
               ? 'Zotero was left unchanged.'
               : bytes > 0 && !busy
                 ? 'About ' + size(bytes) + ' to copy locally.'
-                : 'Runs on this Mac. No sign-in required.'}
+                : 'Runs locally. No sign-in required.'}
           </span>
           {busy ? (
             <button

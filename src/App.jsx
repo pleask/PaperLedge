@@ -22,7 +22,17 @@ import {
   Settings,
   X,
 } from 'lucide-react'
-import { api, Editor, Locations, LocationDialog, Mark, Preferences, SafariHelp, Spin } from './forms.jsx'
+import {
+  api,
+  ChromeHelp,
+  Editor,
+  Locations,
+  LocationDialog,
+  Mark,
+  Preferences,
+  SafariHelp,
+  Spin,
+} from './forms.jsx'
 import { Record, Notes } from './panels.jsx'
 import { Folders } from './Folders.jsx'
 import { NoteBadge } from './NoteBadge.jsx'
@@ -197,7 +207,7 @@ function App() {
   function showEditor(initial = {}) {
     if (!guard()) return
     if (!s?.active) {
-      if (Object.keys(initial).length) backlog.current.push({ ...initial, fromSafari: false })
+      if (Object.keys(initial).length) backlog.current.push(initial)
       show('folder')
       return
     }
@@ -228,7 +238,7 @@ function App() {
         show('folder')
         return
       }
-      show({ editor: { ...clip, fromSafari: clip.fromSafari ?? !clip.token } })
+      show({ editor: clip })
     } finally {
       processing.current = false
     }
@@ -387,7 +397,7 @@ function App() {
     e.preventDefault()
     setDrag(false)
     if (modal || busy) return
-    // Finder's file list is only available during the drop event. Keep the
+    // The file list is only available during the drop event. Keep the
     // individual files and the destination while we read their metadata.
     const files = Array.from(e.dataTransfer.files)
     const { libraryId } = s
@@ -399,7 +409,7 @@ function App() {
         const { value, error } = await window.shelf.drop(file)
         if (error) throw Error(error)
         if (!value.token || !libraryId) {
-          // Safari clips and PDFs without a destination still need review.
+          // Browser clips and PDFs without a destination still need review.
           backlog.current.push(value)
           continue
         }
@@ -450,7 +460,7 @@ function App() {
       onDrop={drop}
     >
       <nav>
-        <div className="mac"></div>
+        {window.shelf.platform === 'darwin' && <div className="mac" />}
         <div className="brand">
           <Mark />
           PaperLedge
@@ -531,10 +541,16 @@ function App() {
           )}
         </div>
         <div className="bottom">
-          <button className="nav-item" onClick={() => show('safari')}>
-            <Compass />
-            Safari extension
+          <button className="nav-item" onClick={() => show('chrome')}>
+            <Globe2 />
+            Chrome extension
           </button>
+          {window.shelf.platform === 'darwin' && (
+            <button className="nav-item" onClick={() => show('safari')}>
+              <Compass />
+              Safari extension
+            </button>
+          )}
           <button className="nav-item" onClick={() => guard() && show('settings')}>
             <Settings />
             Settings
@@ -573,7 +589,11 @@ function App() {
               <div className="library-path">
                 <button
                   title={s.active}
-                  aria-label="Show library in Finder"
+                  aria-label={
+                    window.shelf.platform === 'darwin'
+                      ? 'Show library in Finder'
+                      : 'Show library in file manager'
+                  }
                   className="path"
                   onClick={() => perform(() => api('reveal', s.libraryId))}
                 >
@@ -741,7 +761,7 @@ function App() {
                     <p>
                       {all.length
                         ? 'Try a different search or remove your filters.'
-                        : 'Tell PaperLedge what to add below. You can also drop a PDF here or save a page from Safari.'}
+                        : 'Tell PaperLedge what to add below. You can also drop a PDF here or save a page from your browser.'}
                     </p>
                     <div className="line wrap">
                       {result?.webQuery && (
@@ -785,9 +805,14 @@ function App() {
                   <div className="section blank">
                     <h2>Reference details</h2>
                     <p>Select a reference to read it, view notes or copy its citation.</p>
-                    <button className="text-button" onClick={() => show('safari')}>
-                      <Compass /> Set up Safari
+                    <button className="text-button" onClick={() => show('chrome')}>
+                      <Globe2 /> Set up Chrome
                     </button>
+                    {window.shelf.platform === 'darwin' && (
+                      <button className="text-button" onClick={() => show('safari')}>
+                        <Compass /> Set up Safari
+                      </button>
+                    )}
                   </div>
                 ) : panel === 'Notes' ? (
                   <Notes
@@ -861,6 +886,7 @@ function App() {
       )}
       {modal === 'zotero' && <ZoteroDialog close={close} onState={receive} />}
       {modal === 'check' && <LibraryCheck state={s} close={close} />}
+      {modal === 'chrome' && <ChromeHelp close={close} />}
       {modal === 'safari' && <SafariHelp close={close} />}
       {modal === 'settings' && (
         <Preferences
@@ -886,10 +912,10 @@ function App() {
           {active ? (
             <>
               Drop PDFs to copy them into {active.name}
-              <small>Safari clips open for review</small>
+              <small>Browser clips open for review</small>
             </>
           ) : (
-            'Drop PDFs or Safari clips here to choose a library'
+            'Drop PDFs or browser clips here to choose a library'
           )}
         </div>
       )}

@@ -3,6 +3,7 @@ const { promisify } = require('node:util')
 const exec = promisify(require('node:child_process').execFile)
 const { clean } = require('./library.cjs')
 async function textOf(binary, file, limit = 160, signal) {
+  if (process.platform === 'linux') return require('./poppler.cjs').extract(file, limit, signal)
   const { stdout } = await exec(binary, [file, String(limit)], {
     timeout: 16000,
     maxBuffer: 10000000,

@@ -112,24 +112,27 @@ try {
     window.shelf.on('opened', (v) => window.testOpened.push(v))
   })
   const select = page.getByLabel('Open with', { exact: true })
-  await select.selectOption('preview')
+  const mac = process.platform === 'darwin'
+  if (!mac) assert.equal(await select.locator('option[value=preview]').count(), 0)
+  await select.selectOption(mac ? 'preview' : 'system')
   await page.waitForFunction(() => window.testOpened.length === 1)
   let launch = (await opened())[0]
-  assert.equal(launch.choice, '/System/Applications/Preview.app')
+  assert.equal(launch.choice, mac ? '/System/Applications/Preview.app' : 'system')
   assert.equal(launch.file, join(main, 'paper.pdf'))
   await select.selectOption('system')
   await page.waitForFunction(() => window.testOpened.length === 2)
   assert.equal((await opened())[1].choice, 'system')
   await dialog(null)
   await select.selectOption('choose')
-  await dialog('/Applications/Example Reader.app')
+  const otherReader = mac ? '/Applications/Example Reader.app' : '/usr/bin/true'
+  await dialog(otherReader)
   await select.selectOption('choose')
   await page.waitForFunction(() => window.testOpened.length === 3)
-  assert.equal((await opened())[2].choice, '/Applications/Example Reader.app')
+  assert.equal((await opened())[2].choice, otherReader)
   await page.locator('.record .primary').click()
   await page.waitForFunction(() => window.testOpened.length === 4)
   const defaultReader = (await opened())[3].choice
-  assert.ok(defaultReader === 'system' || defaultReader.endsWith('/PaperPane.app'))
+  assert.ok(defaultReader === 'system' || defaultReader.endsWith(mac ? '/PaperPane.app' : '/paperpane'))
   const bar = page.getByLabel('Message PaperLedge')
   const ask = async (text) => {
     await bar.fill(text)

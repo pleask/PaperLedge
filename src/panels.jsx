@@ -135,10 +135,12 @@ export function Record({ it, state, perform, edit, fix, fixStatus, onState, noti
                   Open with
                 </option>
                 <optgroup label="Open original PDF once with">
-                  <option value="preview">Preview</option>
+                  {window.shelf.platform === 'darwin' && <option value="preview">Preview</option>}
                   {state.hasPaperPane && <option value="paperpane">PaperPane</option>}
                   <option value="system">System default</option>
-                  <option value="choose">Choose another app…</option>
+                  <option value="choose">
+                    {window.shelf.platform === 'darwin' ? 'Choose another app…' : 'Choose executable…'}
+                  </option>
                 </optgroup>
               </select>
             </label>
@@ -173,7 +175,7 @@ export function Record({ it, state, perform, edit, fix, fixStatus, onState, noti
           className="text-button"
           onClick={() => perform(() => api('reveal', state.libraryId, it.id))}
         >
-          <FolderOpen /> Show in Finder
+          <FolderOpen /> {window.shelf.platform === 'darwin' ? 'Show in Finder' : 'Show in folder'}
         </button>
       </div>
       {it.repaired && (
@@ -333,7 +335,7 @@ export function Notes({ it, state, onState, notify, setDirty, revision, draftNot
               disabled={busy}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+                if ((window.shelf.platform === 'darwin' ? e.metaKey : e.ctrlKey) && e.key === 's') {
                   e.preventDefault()
                   if (changed && !busy) save()
                 }

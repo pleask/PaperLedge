@@ -152,7 +152,7 @@ async function writeEntry(row, stage, options) {
     if (!content) continue
     await write(dir, name, content)
     if (Buffer.byteLength(content) > limit)
-      warn(row, name + ' exceeds the in-app note limit. Open the Markdown in Finder.')
+      warn(row, name + ' exceeds the in-app note limit. Open the Markdown file in its folder.')
     notes.push(name)
   }
   const raw = encoded(sidecar)

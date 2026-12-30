@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { textOf } from '../desktop/research.cjs'
 
@@ -11,10 +12,10 @@ const binary = 'work/ShelfText'
 test(
   'recover only commas printed between names on a detached PDF author line',
   {
-    skip: process.platform !== 'darwin' || !existsSync(binary),
+    skip: process.platform !== 'linux' && (process.platform !== 'darwin' || !existsSync(binary)),
   },
   async (t) => {
-    const dir = await mkdtemp('work/byline-')
+    const dir = await mkdtemp(join(tmpdir(), 'paperledge-byline-'))
     t.after(() => rm(dir, { recursive: true, force: true }))
     const file = join(dir, 'example.pdf')
     const draw = async (label, namesY) => {

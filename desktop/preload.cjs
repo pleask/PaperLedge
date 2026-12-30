@@ -4,6 +4,7 @@ const names =
     ' ',
   )
 contextBridge.exposeInMainWorld('shelf', {
+  platform: process.platform,
   call(name, ...args) {
     if (!names.includes(name)) throw Error('Unknown command.')
     return ipcRenderer.invoke(name, ...args)

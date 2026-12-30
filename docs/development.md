@@ -1,12 +1,12 @@
 # Developing PaperLedge
 
-[PaperLedge](../README.md) · [Library guide](guide.md) · [Safari extension](safari.md)
+[PaperLedge](../README.md) · [Library guide](guide.md) · [Chrome extension](chrome.md) · [Safari extension](safari.md)
 
-PaperLedge is an Electron app for Apple silicon Macs. The packaged app includes its own runtime, PDF text helper and Safari extension. You only need the tools below to build or test it.
+PaperLedge is an Electron app for Linux and Apple silicon Macs. Both packages built from this checkout include the ChatGPT helper and Chrome extension. The Mac app also includes the Safari extension.
 
 ## Run a checkout
 
-Use an Apple silicon Mac with Node.js 24 or later, npm and the Apple Command Line Tools. Run these commands at the repository root.
+Use Node.js 24 or later and npm. On a Debian or Ubuntu desktop, install `poppler-utils` for PDF extraction and `curl` for packaging. On an Apple silicon Mac, install the Apple Command Line Tools. Run these commands at the repository root.
 
 ```sh
 npm ci
@@ -15,9 +15,11 @@ npm test
 npm run test:ui
 ```
 
-To try the app interactively, run `npm start`. It rebuilds the app and opens a regular window. Use a disposable library when testing changes to file handling. The automated UI tests open hidden windows with temporary profiles and synthetic libraries.
+To try the app interactively, run `npm start`. It rebuilds the app and opens a regular window. Use a disposable library when testing changes to file handling. The `test:ui` suite opens hidden windows with temporary profiles and synthetic libraries. If your Linux desktop restricts Chromium’s sandbox for local binaries, use the [installed package](#linux-package) for interactive use. Keep the sandbox enabled when opening real libraries.
 
-`npm run build` bundles the interface and its search worker into `dist/` and prepares the extension in `dist/Safari/`. It also creates the app icon, compiles the Swift PDFKit helper and builds the Objective-C extension handler in `work/`. Rebuild after changing those sources. To test ChatGPT sign-in in the development app, run `npm run package` once to prepare the pinned helpers.
+`npm run build` bundles the interface, search worker and icons into `dist/`. On Linux, the [PDF adapter](../desktop/poppler.cjs) uses `/usr/bin/pdfinfo` and `/usr/bin/pdftotext` from Poppler, including first-page line positions for title and author repair. On Mac, the build prepares the extension in `dist/Safari/`, compiles the Swift PDFKit helper and builds the Objective-C extension handler in `work/`. Rebuild after changing those sources. To test ChatGPT sign-in in the development app, run `npm run package` once to prepare the pinned helpers.
+
+The regular build also prepares `dist/Chrome/`. To build just the Chrome extension and produce a ZIP under `release/`, install `zip` and run `npm run build:chrome` after `npm ci`. Follow the [Chrome guide](chrome.md) to load this directory.
 
 ## Where to start
 
@@ -27,13 +29,14 @@ To try the app interactively, run `npm start`. It rebuilds the app and opens a r
 | Library, folders and notes     | [Library](../desktop/library.cjs), [folder tree](../desktop/folders.cjs) and [consistency checks](../desktop/check.cjs)                                                                                       |
 | Search and questions           | [Prompt](../src/Prompt.jsx), [local worker](../src/suggestions.js), [command handling](../desktop/command.cjs), [activity filters](../desktop/activity.cjs) and [evidence selection](../desktop/research.cjs) |
 | Zotero                         | [Import worker](../desktop/zotero-worker.cjs), [SQLite snapshot](../desktop/zotero-db.cjs) and [import logic](../desktop/zotero-import.cjs)                                                                   |
+| Chrome                         | [Popup](../chrome/popup.js), [builder](../tools/chrome.mjs), [shared capture](../safari/capture.js) and [clip import](../desktop/import.cjs)                                                                  |
 | Safari                         | [Popup](../safari/popup.js), [page capture](../safari/snapshot.js), [native handler](../tools/Handler.m) and [snapshot sanitisation](../desktop/archive.cjs)                                                  |
 
 The apps share a light and dark palette in `src/elvet.css`. Keep the two copies identical. The tests compare them when the reader checkout is available and check text and focus contrast in both modes.
 
 ### Note locations
 
-[PaperLedge](../desktop/locations.cjs) validates a clicked location against the current entry and opens its attachment through macOS. It leaves a short-lived hint in the private application support directory, keyed by a hash of the absolute path. The hint contains a document digest, a zero-based page and, for annotations, an identifier. It contains no file path or note text. PaperPane only consumes the hint when macOS opens the matching file and checks the digest before navigating. The link cannot grant access to an arbitrary file.
+[PaperLedge](../desktop/locations.cjs) validates a clicked location against the current entry and opens its attachment in PaperPane. It leaves a short-lived hint in the private application support directory, keyed by a hash of the absolute path. The hint contains a document digest, a zero-based page and, for annotations, an identifier. It contains no file path or note text. PaperPane only consumes the hint when opening the matching file and checks the digest before navigating. The link cannot grant access to an arbitrary file.
 
 [The notes renderer](../src/NoteMarkdown.jsx) builds a limited set of React elements without HTML injection or remote images. [Imported annotations](../desktop/note-entries.cjs) use the Zotero records when the accompanying Markdown still matches the original export. Manual changes to the Markdown take precedence.
 
@@ -67,7 +70,7 @@ PaperLedge expects the standard metadata filename. For specialised BibTeX fields
 
 ### Data boundaries
 
-Typing in the bottom bar searches local metadata in a worker. Sending a request can invoke ChatGPT or a public catalogue. The [account helper](../desktop/account.cjs) uses the app’s own sign-in. The [reader](../desktop/terra-session.cjs) reuses a local process and starts a separate ephemeral thread for each model request. The app supplies recent context explicitly. The [library guide](guide.md) explains which data can leave the Mac. Shared notes require an explicit opt-in before the assistant can use them as evidence.
+Typing in the bottom bar searches local metadata in a worker. Sending a request can invoke ChatGPT or a public catalogue. The [account helper](../desktop/account.cjs) uses the app’s own sign-in. The [reader](../desktop/terra-session.cjs) reuses a local process and starts a separate ephemeral thread for each model request. The app supplies recent context explicitly. The [library guide](guide.md) explains which data can leave your computer. Shared notes require an explicit opt-in before the assistant can use them as evidence.
 
 The importer copies the Zotero database and its write-ahead log, when present, into temporary storage before opening SQLite. For bug reports, reproduce the problem with [synthetic records](../tests/fixture-zotero.cjs). Real library files, screenshots, captured pages, user profiles and helper logs may contain confidential information.
 
@@ -75,20 +78,41 @@ The importer copies the Zotero database and its write-ahead log, when present, i
 
 Run `npm run build` first. The default tests cover local behaviour, including Zotero import, contributor queries and the selection of evidence. The [article search test](../tests/agent-search-ui.mjs) uses simulated network and sign-in responses to check that searches stay local until you choose an online lookup. The following checks need other software, network access or a signed-in developer account.
 
-| Command                                                    | What it exercises                                                                                                                                                                                                   |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx playwright install webkit` then `npm run test:webkit` | Runs the popup in headless WebKit against synthetic pages and tests the native assembly of single and multipart clips.                                                                                              |
-| `npm run test:reading`                                     | Uses the saved WebKit fixture to open a snapshot and exchange annotations with a built sibling `../PaperPane` checkout (0.8 or later). Run the WebKit test first. Set `PAPERPANE` to point to a different checkout. |
-| `npm run test:links`                                       | Opens temporary PDFs and saved pages in a built PaperPane 0.8+ checkout. Checks printed labels, shared comments, Zotero IDs, page links, appearance and the fallback when no reader is installed.                   |
-| `PAPIS=/path/to/papis npm run test:papis`                  | Reads and writes a temporary library in both applications and checks the attachments, notes, tags, custom fields and BibTeX.                                                                                        |
-| `PAPERLEDGE_ONLINE_TEST=1 npm run test:ui`                 | Adds online lookup, PDF download and duplicate checks to the UI suite.                                                                                                                                              |
-| `npm run test:live`                                        | Fetches a public arXiv PDF and looks up a DOI through Crossref.                                                                                                                                                     |
-| `npm run test:assistant`                                   | Asks a question about fictional measurements and checks the answer and citation.                                                                                                                                    |
-| `npm run test:commands`                                    | Exercises semantic search, follow-ups and online discovery with public and fictional records.                                                                                                                       |
+| Command                                                                 | What it exercises                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx playwright install chromium --no-shell` then `npm run test:chrome` | Loads the unpacked extension in a temporary Chrome for Testing profile, triggers its toolbar action on synthetic pages and checks clips in Electron. The test delivers the captured URL and file to app events.               |
+| `npx playwright install webkit` then `npm run test:webkit`              | On macOS this checks the WebKit popup and native clip assembly. On Linux, run `node tests/webkit.mjs` for the WebKit checks alone.                                                                                            |
+| `npm run test:reading`                                                  | Checks a saved snapshot and shared annotations in a built sibling `../PaperPane` (0.8 or later). Run after WebKit or use `npm run test:reading -- --chrome` after the Chrome test. Override the reader path with `PAPERPANE`. |
+| `npm run test:links`                                                    | Opens temporary PDFs and saved pages in a built PaperPane 0.8+ checkout. Checks printed labels, shared comments, Zotero IDs, page links, appearance and the fallback when no reader is installed.                             |
+| `PAPIS=/path/to/papis npm run test:papis`                               | Reads and writes a temporary library in both applications and checks the attachments, notes, tags, custom fields and BibTeX.                                                                                                  |
+| `PAPERLEDGE_ONLINE_TEST=1 npm run test:ui`                              | Adds online lookup, PDF download and duplicate checks to the UI suite.                                                                                                                                                        |
+| `npm run test:live`                                                     | Fetches a public arXiv PDF and looks up a DOI through Crossref.                                                                                                                                                               |
+| `npm run test:assistant`                                                | Asks a question about fictional measurements and checks the answer and citation.                                                                                                                                              |
+| `npm run test:commands`                                                 | Exercises semantic search, follow-ups and online discovery with public and fictional records.                                                                                                                                 |
 
 The last two commands use the developer’s signed-in Codex CLI and count towards the account’s usage limits. The WebKit suite simulates Safari’s messaging API. Check the actual [Safari setup and handoff](safari.md) on a Mac before claiming end-to-end extension support.
 
-## Build a local app
+## Linux package
+
+Run these commands on a Debian or Ubuntu desktop with Node.js 24+ and npm. Build on the target architecture. The x86-64 installer uses the Debian architecture name `amd64`, and the ARM64 target uses `arm64`.
+
+```sh
+sudo apt install poppler-utils curl dpkg
+npm ci
+npm run package
+version=$(node -p "require('./package.json').version")
+arch=$(dpkg --print-architecture)
+sudo apt install "./release/$version/paperledge_${version}_${arch}.deb"
+paperledge
+```
+
+[Packaging](../tools/package.mjs) verifies the Electron archive and pinned Codex executables, bundles the main process and Zotero worker, then uses [dpkg-deb](../tools/debian.mjs) to produce a local installer without root privileges. Installing through apt sets up Electron’s sandbox helper, dependencies, application menu entry, `.shelfclip` file type and `elvet-paperledge:` link handler. On desktops that prompt for a default application, choose PaperLedge for these clips. No PDF default is changed.
+
+The executable is `/usr/bin/paperledge`. The [Chrome extension](chrome.md) is in `/opt/PaperLedge/resources/Chrome`. Preferences and the app’s separate ChatGPT profile live under `$XDG_CONFIG_HOME/PaperLedge` (normally `~/.config/PaperLedge`). PaperLedge detects PaperPane in `/usr/bin`, `/opt/PaperPane`, `/usr/local/bin` or `~/.local/bin`. Install both apps to open offline snapshots and share annotations. PDF files can also open in the system default reader.
+
+Run `npm run test:linux` on a desktop or virtual display after a build. It opens a window in a temporary profile, exercises file and link handoff between processes, saves a local PDF and checks **Ctrl+S**. To test the installed app, run `npm run test:linux -- /usr/bin/paperledge`. This also checks the bundled assistant can prepare a sign-in URL and cancel the request without opening a browser. Use `paperledge --shelf-self-test` to check a hidden window with a synthetic library, clip and Zotero preview.
+
+## macOS package
 
 ```sh
 npm run package

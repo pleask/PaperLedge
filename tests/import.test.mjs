@@ -53,6 +53,9 @@ test('clip review accepts only safe fields and URL types', () => {
   assert.equal(value.token, undefined)
   assert.equal(value.path, undefined)
   assert.equal(value.clip, 'β₁')
+  assert.equal(value.fromBrowser, 'Safari')
+  assert.equal(parseCapture(clip({ url: value.url, browser: 'chrome' })).fromBrowser, 'Chrome')
+  assert.equal(parseCapture(clip({ url: value.url, browser: 'untrusted' })).fromBrowser, 'Safari')
   for (const v of [
     clip({ url: 'javascript:alert(1)' }),
     clip({ url: 'file:///Users/me' }),

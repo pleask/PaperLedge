@@ -1,4 +1,4 @@
-// One parser for Safari's active tab and pasted, non-executed HTML.
+// One parser for Chrome, Safari and pasted, non-executed HTML.
 function describePage({
   url,
   title,
