@@ -253,6 +253,21 @@ export function Preferences({ state, model, onState, close, report, update, forg
           </div>
         </div>
         <div>
+          <h3>PaperPane library links</h3>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!state.readerLinks}
+              onChange={(e) => set('readerLinks', e.target.checked)}
+            />
+            Link local documents with PaperPane
+          </label>
+          <p>
+            PaperPane can identify documents in connected libraries. Turning this off clears the local
+            list of matches and any saved reading sessions on this computer. Notes stay saved.
+          </p>
+        </div>
+        <div>
           <h3>Note author</h3>
           <p>
             Shown on new references and shared notes in PaperLedge. Each installation writes its own

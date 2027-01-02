@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron')
 const names = [
   'start pop checkLibrary stopCheck',
   'zotero stopZotero folder select forget',
-  'profile reader file lookup extension',
+  'profile reader readerLinks file lookup extension',
   'account model cancel refresh',
   'notes noteLink openPassage saveNote',
   'add edit undoRepair attach',

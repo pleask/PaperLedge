@@ -28,6 +28,8 @@ if (testing) {
   app.dock?.hide()
 }
 const home = app.getPath('userData')
+const { readingLibrary } = require('./reading.cjs')
+const reading = readingLibrary(home)
 const modelPreference = require('./models.cjs').modelPreference(home)
 const { codexJson } = require('./rank.cjs')
 const helper = (name) =>
@@ -40,6 +42,7 @@ const prefsPath = path.join(home, 'settings.json')
 let prefs = {
   locations: [],
   active: '',
+  readerLinks: true,
   reader: 'auto',
   profile: { name: os.userInfo().username, id: randomUUID().slice(0, 12) },
 }
@@ -130,6 +133,7 @@ const driveRoot = () => {
   return null
 }
 function state() {
+  if (library && prefs.readerLinks) void reading.publish(library).catch(() => {})
   return {
     ...prefs,
     model: modelPreference.get(),
@@ -453,6 +457,7 @@ handler('stopCheck', () => checker?.abort())
 handler('select', (root) => serial(() => select(root)))
 handler('forget', (root) =>
   serial(async () => {
+    if (!prefs.locations.includes(root)) throw Error('This folder is no longer connected.')
     prefs.locations = prefs.locations.filter((x) => x !== root)
     if (root === prefs.active) {
       clearWatcher()
@@ -461,6 +466,7 @@ handler('forget', (root) =>
       prefs.active = ''
     }
     save()
+    await reading.disconnect(root)
     if (!library && prefs.locations.length)
       try {
         return await select(prefs.locations[0])
@@ -484,6 +490,16 @@ handler('reader', async (value) => {
   save()
   return state()
 })
+handler('readerLinks', (enabled) =>
+  serial(async () => {
+    prefs.readerLinks = enabled === true
+    save()
+    if (!prefs.readerLinks) {
+      for (const root of prefs.locations) await reading.disconnect(root)
+    } else await reading.publish(library)
+    return state()
+  }),
+)
 handler('file', async () => {
   const file = await picker()
   return file ? prepareFile(file) : null
