@@ -16,8 +16,18 @@ const special = new Map(
 )
 const banners =
   /^(?:NBER WORKING PAPER SERIES|WORKING PAPER SERIES|PREPRINT|UNTITLED|TITLE|PAPER|DOCUMENT|DOWNLOAD|FULLTEXT|ABSTRACT|MICROSOFT WORD)$/i
+// PaperPane caches downloads as <site>-<24 hex digits>. A direct NeurIPS
+// download uses the proceedings ID instead. Import can strip the extension.
+const downloadName = (s) =>
+  /^(?:(?:NeurIPS|ACL-Anthology|OpenReview|PMLR|JMLR|CVF|UIC|CMU|Oxford|arXiv)-[a-f\d]{24}|[a-f\d]{32}-Paper(?:-[\w-]{1,64})?)(?:\.pdf)?$/i.test(
+    s,
+  )
 function placeholder(s, url) {
-  if (banners.test(s) || /^(?:https?:\/\/\S+|(?:\S+\.)?pdf|\d{4}\.\d{4,5}(?:v\d+)?)$/i.test(s))
+  if (
+    banners.test(s) ||
+    downloadName(s) ||
+    /^(?:https?:\/\/\S+|(?:\S+\.)?pdf|\d{4}\.\d{4,5}(?:v\d+)?)$/i.test(s)
+  )
     return true
   // Earlier direct PDF lookups dropped the extension. Only recognise a
   // filename-like slug when it matches the linked PDF's basename exactly.
@@ -174,4 +184,13 @@ async function localTitle(item, file, readPage, signal) {
   }
   return paperTitle(item, doc)
 }
-module.exports = { prominentHeading, sameTitle, suspect, paperTitle, titleCase, placeholder, localTitle }
+module.exports = {
+  prominentHeading,
+  sameTitle,
+  suspect,
+  paperTitle,
+  titleCase,
+  placeholder,
+  downloadName,
+  localTitle,
+}

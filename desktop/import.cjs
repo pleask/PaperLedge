@@ -132,11 +132,15 @@ function identifier(value) {
   if (id) return { url: 'https://arxiv.org/abs/' + id, pdf: 'https://arxiv.org/pdf/' + id }
   return { url: publicURL(s).href }
 }
-async function lookup(value, get = download) {
+async function lookup(value, get = download, { requireDoi = false } = {}) {
   const target = identifier(value)
   if (target.doi) {
     const { data } = await get('https://api.crossref.org/works/' + encodeURIComponent(target.doi))
     const d = JSON.parse(data.toString()).message
+    // The target below repeats the requested DOI. When it is our only
+    // evidence for a new title, require confirmation in the response itself.
+    if ((requireDoi || d.DOI != null) && doi(d.DOI).toLowerCase() !== target.doi.toLowerCase())
+      throw Error('Crossref did not confirm the requested DOI.')
     const pdf = webURL(d.link?.find((l) => l['content-type'] === 'application/pdf')?.URL).replace(
       /^http:/,
       'https:',
@@ -144,7 +148,7 @@ async function lookup(value, get = download) {
     return {
       ...target,
       pdf,
-      title: clean(d.title?.[0]),
+      title: Array.isArray(d.title) ? clean(d.title[0]) : '',
       type: d.type === 'proceedings-article' ? 'inproceedings' : 'article',
       author: (d.author || [])
         .map((a) => [a.given, a.family].filter(Boolean).join(' ') || a.name)

@@ -4,7 +4,7 @@ const { join } = require('node:path')
 const { tmpdir } = require('node:os')
 const { clean, doi, pdfCheck } = require('./library.cjs')
 const { download, htmlPage, lookup, publicURL } = require('./import.cjs')
-const { paperTitle, placeholder, sameTitle, suspect, titleCase } = require('./titles.cjs')
+const { paperTitle, placeholder, downloadName, sameTitle, suspect, titleCase } = require('./titles.cjs')
 
 // Only run for a single, explicitly selected record. Lookup targets come
 // from that record, never from an agent response or instructions in a PDF.
@@ -17,6 +17,25 @@ function catalogueId(item) {
     )?.[1] ||
     (/^10\.\d{4,9}\/[a-z0-9.():/_;-]+$/i.test(id) && id)
   )
+}
+// Build the proceedings URL from the public paper ID, omitting any query or fragment.
+function neuripsPaper(url) {
+  const path = url?.match(
+    /^https:\/\/(?:proceedings\.neurips\.cc|papers\.(?:neurips|nips)\.cc)\/(?:paper_files\/)?paper\/((?:19|20)\d{2})\/([^?#]+)(?:[?#].*)?$/,
+  )
+  if (!path) return
+  const match =
+    path[2].match(/^file\/([a-f\d]{32})-Paper(-[\w-]{1,64})?\.pdf$/i) ||
+    path[2].match(/^hash\/([a-f\d]{32})-Abstract(-[\w-]{1,64})?\.html$/i)
+  if (!match) return
+  const [, id, track = ''] = match
+  const year = path[1]
+  const base = 'https://proceedings.neurips.cc/paper_files/paper/' + year
+  return {
+    year,
+    page: base + '/hash/' + id + '-Abstract' + track + '.html',
+    pdf: base + '/file/' + id + '-Paper' + track + '.pdf',
+  }
 }
 const normal = (s) =>
   clean(s, 5000).normalize('NFKC').toLowerCase().replace(/[’‘]/g, "'").replace(/[‐‑–]/g, '-')
@@ -165,6 +184,11 @@ async function metadataProposal(
   const fields = {},
     sources = new Set()
   const wasPlaceholder = placeholder(item.title, item.url)
+  const fromDownload = downloadName(item.title)
+  const usableTitle = (title) =>
+    title &&
+    !placeholder(title, item.url) &&
+    (!fromDownload || (title.length <= 700 && /\p{L}/u.test(title) && !suspect(title)))
   const changeTitle = !item.repaired?.fields.includes('title') && suspect(item.title, item.url)
   const add = (key, value, source) => {
     if (
@@ -191,7 +215,10 @@ async function metadataProposal(
       signal ? AbortSignal.any([signal, AbortSignal.timeout(16000)]) : AbortSignal.timeout(16000),
     )
   const id = catalogueId(item)
+  const proceedings = neuripsPaper(item.url)
+  const needsRecord = changeTitle || !item.author || !item.year || !item.journal
   let pdf, page, archive, catalogue
+  let source = 'Source webpage'
   signal?.throwIfAborted()
   if (item.pdfs?.length && lib.readPage) {
     report('Reading the title page and byline…')
@@ -210,15 +237,49 @@ async function metadataProposal(
     }
   }
   // A record with an identifier can be checked without sending search text.
-  if (id && (changeTitle || !item.author || !item.year || !item.journal)) {
+  if (id && needsRecord) {
     report('Checking the publication identifier…')
     try {
-      catalogue = await lookup(id, fetch)
+      const found = await lookup(id, fetch, { requireDoi: fromDownload })
+      if (usableTitle(found.title)) {
+        catalogue = found
+        source = id.startsWith('10.') ? 'Crossref' : 'arXiv'
+      }
     } catch {
       signal?.throwIfAborted()
       issue('I couldn’t verify this reference in the catalogue. Check the DOI or try again.')
     }
-  } else if (request.fixMetadata && !pdf && !archive && !id && item.url && !item.pdfs?.length) {
+  }
+  if (proceedings && needsRecord && !catalogue) {
+    signal?.throwIfAborted()
+    report('Checking the NeurIPS proceedings…')
+    try {
+      const found = await lookup(proceedings.page, fetch)
+      // Check the page links back to this PDF. Its web publication date
+      // can be later than the conference year in the proceedings URL.
+      if (
+        found.url === proceedings.page &&
+        found.pdf === proceedings.pdf &&
+        (!item.doi || found.doi.toLowerCase() === doi(item.doi).toLowerCase())
+      ) {
+        catalogue = { ...found, year: proceedings.year }
+        source = 'NeurIPS'
+      }
+    } catch {
+      signal?.throwIfAborted()
+      issue('I couldn’t verify the NeurIPS record. Check the source link or try again.')
+    }
+  }
+  if (
+    request.fixMetadata &&
+    !pdf &&
+    !archive &&
+    !id &&
+    !catalogue &&
+    item.url &&
+    !item.pdfs?.length &&
+    (!proceedings || item.url === proceedings.pdf)
+  ) {
     report('Reading the original source…')
     try {
       ;({ pdf, page } = (await fromLink(lib, item.url, fetch, signal)) || {})
@@ -233,11 +294,9 @@ async function metadataProposal(
     const fix = paperTitle(item, pdf)
     if (fix) add('title', fix.title, fix.source.startsWith('PDF') ? 'PDF first page' : fix.source)
   }
-  const source = catalogue ? (id.startsWith('10.') ? 'Crossref' : 'arXiv') : 'Source webpage'
   const record = catalogue || page
   if (
-    record?.title &&
-    !placeholder(record.title, item.url) &&
+    usableTitle(record?.title) &&
     (sameTitle(record.title, fields.title || item.title) ||
       (wasPlaceholder && !fields.title && (catalogue || record.author || record.doi || record.year)))
   ) {
@@ -255,7 +314,10 @@ async function metadataProposal(
     const host = URL.parse(item.url)?.hostname || ''
     const local = labelled(header, byline)
     let answer
-    if (agent && request.fixMetadata) {
+    const complete = ['title', 'author', 'year', 'journal', 'doi'].every(
+      (key) => fields[key] || item[key],
+    )
+    if (agent && request.fixMetadata && !(catalogue && fields.title && complete)) {
       report('Checking the title, authors and publication details with ChatGPT…')
       try {
         answer = await readCredits(agent, header, byline, host, signal)
