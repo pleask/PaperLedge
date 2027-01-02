@@ -2000,3 +2000,32 @@ dialog > .providers > * {
   overflow-wrap: anywhere;
   text-align: left;
 }
+
+.repair-review {
+  overflow-wrap: anywhere;
+}
+.repair-review table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+.repair-review td,
+.repair-review th {
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 8px;
+}
+.repair-review th:first-child {
+  width: 92px;
+  text-transform: capitalize;
+}
+.repair-review td:nth-child(2) {
+  color: var(--muted);
+}
+.repair-review td:last-child {
+  background: var(--tint);
+}
+.repair-review .line {
+  justify-content: flex-end;
+}

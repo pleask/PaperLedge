@@ -290,9 +290,20 @@ async function activitySearch({
   agent,
   report = () => {},
   signal,
+  activity,
 }) {
   if (kind !== 'auto' && kind !== 'search') return
-  let plan = localFilter(target, request.previousActivity)
+  // A connected reader already supplied the intent. Only the local library
+  // can count or attribute events. Never give it access to raw note bodies.
+  let plan = activity || localFilter(target, request.previousActivity)
+  if (
+    activity &&
+    (!types.includes(plan.type) ||
+      typeof plan.without !== 'boolean' ||
+      typeof plan.by !== 'string' ||
+      plan.by.length > 160)
+  )
+    throw Error('Invalid activity filter.')
   if (
     !plan &&
     agent &&
@@ -333,8 +344,9 @@ async function activitySearch({
   }
   if (!plan) return
   const here =
+    !activity &&
     /\b(?:(?:this|selected|current) (?:paper|article|reference|document|item)|on this)\b/i.test(target)
-  const prior = /\b(?:these|those|previous results)\b/i.test(target)
+  const prior = !activity && /\b(?:these|those|previous results)\b/i.test(target)
   let within = scope
   if (here) within = selected ? [selected] : []
   else if (prior && request.scope !== 'results' && request.scope !== 'item')
@@ -401,4 +413,4 @@ async function activitySearch({
     considered: within.length,
   }
 }
-module.exports = { activitySearch }
+module.exports = { activitySearch, interpret }

@@ -101,7 +101,7 @@ test('complete addresses match one page, ignoring tracking and fragments while r
   assert.deepEqual(rank([arxiv], 'https://arxiv.org/pdf/2010.11929.pdf'), [arxiv])
 })
 
-test('strong local matches survive empty or unrelated semantic suggestions and respect explicit scope', async () => {
+test('ordinary prompts reach the reader even on strong matches and local search stays scoped', async () => {
   const calls = []
   const agent = {
     request: async ({ prompt, schema }) => {
@@ -114,20 +114,16 @@ test('strong local matches survive empty or unrelated semantic suggestions and r
     const r = await run(q, { agent })
     assert.equal(r.ids[0], article.id, q)
   }
-  assert.equal(calls.length, 0)
+  assert.equal(calls.length, 3)
+  for (const prompt of calls) assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)).catalogue, [])
   const filler = Array.from({ length: 150 }, (_, i) => ({ id: 's' + i, title: 'Other ' + i, tags: [] }))
   const r = await run('find the METR report on Anthropic', { entries: [...filler, ...items], agent })
   assert.equal(r.ids[0], article.id)
-  assert.equal(r.semantic, false)
+  assert.equal(r.semantic, true)
   assert.equal(r.confident, true)
-  assert.equal(
-    (
-      await run('find the METR report on Anthropic', {
-        agent: { request: async () => ({ matches: [1], action: 'search' }) },
-      })
-    ).ids[0],
-    article.id,
-  )
+  const local = await run('/find ' + title, { agent })
+  assert.equal(local.ids[0], article.id)
+  assert.equal(calls.length, 4)
   const restricted = await run('find ' + title, {
     request: { scope: 'results', ids: [other.id] },
     agent,

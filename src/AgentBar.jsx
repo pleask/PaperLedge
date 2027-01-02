@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { AnswerEvidence } from './AnswerEvidence.jsx'
 import { AgentSource } from './AgentSource.jsx'
-import { api, Account, ModelPicker, Spin } from './forms.jsx'
+import { api, Account, ModelPicker, Modal, Spin } from './forms.jsx'
 import { chosenNumber as chosenIndex, lookupPhrase } from '../desktop/search.cjs'
 
 const hostname = (url) => {
@@ -177,8 +177,10 @@ function Candidate({ paper, library, known, save, edit, view, disabled, togglePD
   )
 }
 function summary(r) {
+  if (r.kind === 'reviewFix') return 'Offered to check the metadata.'
   if (r.kind === 'repair' || r.activity) return r.message
   if (r.kind === 'answer') return r.answer
+  if (r.kind === 'offer') return 'Choose an action.'
   if (r.kind === 'search')
     return r.empty
       ? r.emptyLibrary
@@ -231,7 +233,8 @@ const AgentBar = forwardRef(function AgentBar(
     [options, menu] = useState(false),
     [scope, setScope] = useState('auto'),
     [notes, include] = useState(false),
-    [web, allowWeb] = useState(() => localStorage.getItem('paperledge.web') !== 'off'),
+    [webPreference, allowWeb] = useState(() => localStorage.getItem('paperledge.web') !== 'off'),
+    [correction, preview] = useState(null),
     [saving, mark] = useState(false)
   const field = useRef(),
     thread = useRef(),
@@ -242,6 +245,8 @@ const AgentBar = forwardRef(function AgentBar(
     pending = useRef('')
   const active = state.locations.find((l) => l.root === state.active)
   const profile = model.profile
+  const webEnabled = !profile || (profile.online && !profile.locked)
+  const web = !!webEnabled && webPreference
   const connected = profile ? !profile.locked : state.account.status === 'signedIn'
   const assistantName = profile?.name || 'ChatGPT'
   useEffect(() => include(false), [model.generation])
@@ -339,6 +344,7 @@ const AgentBar = forwardRef(function AgentBar(
       ids: [id],
       selected: id,
       fixMetadata: true,
+      web,
       revision,
       pdfIndex,
       snapshotIndex,
@@ -346,11 +352,37 @@ const AgentBar = forwardRef(function AgentBar(
     try {
       const result = await request(payload, 'Fix metadata', 'Checking metadata…', status)
       if (!alive.current) return
+      if (result.kind === 'repairPreview') {
+        onFixStatus(null)
+        preview(result)
+        return
+      }
       onRepaired(result.state)
       if (result.ids.includes(id)) onFixStatus(null)
       else status(result.message, 'unchanged')
     } catch (e) {
       if (alive.current) status(e.message, e.message === 'Stopped.' ? 'unchanged' : 'error')
+    }
+  }
+  async function confirmCorrection() {
+    if (!correction || running.current) return
+    const { ticket } = correction
+    try {
+      const result = await request(
+        { mode: 'confirmFix', ticket },
+        'Apply corrections',
+        'Updating reference…',
+      )
+      if (!alive.current) return
+      onRepaired(result.state)
+      if (correction.prompt) {
+        const { state: updated, ...summary } = result
+        addTurn(correction.prompt, summary)
+      } else notify(result.message)
+    } catch (e) {
+      if (alive.current) notify(e.message)
+    } finally {
+      if (alive.current) preview(null)
     }
   }
   async function run(text, mode = 'auto', keepDraft = false) {
@@ -364,10 +396,11 @@ const AgentBar = forwardRef(function AgentBar(
     menu(false)
     if (!keepDraft) setQ('')
     applied()
+    const shortcut = mode === 'auto' && (!connected || user.startsWith('/'))
     const intent = user
       .replace(/^(?:please\s+)?(?:(?:could|can|would|will)\s+you\s+)?(?:please\s+)?/i, '')
       .replace(/(?:\s+please)?[.?!]*$/i, '')
-    if (mode === 'auto') {
+    if (shortcut) {
       if (
         /^\/?(?:import|migrate|copy)\b.*\bzotero\b/i.test(intent) ||
         /^\/?(?:add|open) (?:my |the |a )?zotero (?:library|group|collection)$/i.test(intent)
@@ -383,7 +416,7 @@ const AgentBar = forwardRef(function AgentBar(
       }
     }
     const offers = prev?.candidates || prev?.sources
-    if (mode === 'auto' && offers?.length) {
+    if (shortcut && offers?.length) {
       const single = offers.length === 1
       const n = chosenIndex(user)
       const paper =
@@ -412,19 +445,12 @@ const AgentBar = forwardRef(function AgentBar(
           addTurn(user, { kind: 'open', ids: [existing.id] })
           return
         }
-        if (active && /^(?:add|save|import|yes)\b/i.test(user)) {
-          try {
-            const id = await saveCandidate(paper, !!paper.pdf && !paper.skipPDF)
-            if (id) addTurn(user, { kind: 'saved', ids: [id], folder: active.name, title: paper.title })
-          } catch (e) {
-            addTurn(user, { kind: 'add', candidates: [paper], warnings: [e.message] })
-          }
-        } else addTurn(user, { kind: 'add', candidates: [paper], warnings: [] })
+        review(paper)
         return
       }
     }
     if (
-      mode === 'auto' &&
+      shortcut &&
       web &&
       prev?.kind === 'search' &&
       prev.webQuery &&
@@ -434,25 +460,19 @@ const AgentBar = forwardRef(function AgentBar(
     )
       return run(prev.webQuery, 'web')
 
-    if (mode === 'auto' && /^\/?(?:clear chat|new chat)$/i.test(user)) {
+    if (shortcut && /^\/?(?:clear chat|new chat)$/i.test(user)) {
       reset()
       return
     }
-    if (mode === 'auto' && /^(?:add|attach|import)(?: a)?(?: local)? pdf$/i.test(user)) {
+    if (shortcut && /^(?:add|attach|import)(?: a)?(?: local)? pdf$/i.test(user)) {
       await attach()
       return
     }
-    if (mode === 'auto' && /^\/?add$/i.test(user)) {
+    if (shortcut && /^\/?add$/i.test(user)) {
       compose('Add ')
       return
     }
-    const inResults = /\b(?:these|those|them|the results|this (?:list|selection|folder))\b/i.test(intent)
-    const isFind =
-      !inResults &&
-      (/^(?:\/find|find|search|show|locate|list|look for|pull up)\b/i.test(intent) ||
-        (prev?.activity &&
-          /^(?:what about|how about|and|which papers|which references)\b/i.test(intent)))
-    const effective = scope === 'auto' ? (filtered && !isFind ? 'results' : 'library') : scope
+    const effective = scope === 'auto' ? (filtered ? 'results' : 'library') : scope
     const list = effective === 'results' ? items : catalogue
     const allowed = new Set(list.map((item) => item.id))
     const history = turns
@@ -480,13 +500,15 @@ const AgentBar = forwardRef(function AgentBar(
             mode,
             chat: true,
             web,
-            sources: (prev?.sources || []).map((s) => s.previewTicket).filter(Boolean),
+            sources: (prev?.sources || prev?.candidates || [])
+              .map((s) => s.previewTicket)
+              .filter(Boolean),
             previousCitations: [...(prev?.citations || []), ...(prev?.sources || [])]
               .map((c) => ({ number: c.number, id: c.id || c.existing }))
               .filter((c) => c.id && allowed.has(c.id)),
             notes,
             scope: effective,
-            autoSearch: scope === 'auto' && !inResults,
+            autoSearch: false,
             ids: effective === 'library' ? [] : [...allowed],
             selected: selected?.id,
             previous: prev?.ids || [],
@@ -501,6 +523,10 @@ const AgentBar = forwardRef(function AgentBar(
         ...(await request(payload, prompt, mode === 'web' ? 'Searching online…' : 'Working…')),
       }
       if (!alive.current) return
+      if (result.kind === 'repairPreview') {
+        preview({ ...result, prompt })
+        return
+      }
       if (result.kind === 'repair') {
         const { state: next, ...resultOnly } = result
         onRepaired(next)
@@ -520,8 +546,7 @@ const AgentBar = forwardRef(function AgentBar(
         result.webQuery = lookupPhrase(user)
       if (result.empty) result.emptyLibrary = !all.length
       if (result.webSignIn) result.retryMode = mode
-      if (result.kind === 'search' && !result.empty && (!connected || isFind || result.activity))
-        apply(result, user, query)
+      if (result.kind === 'search' && !result.empty) apply(result, user, query)
       if (result.kind === 'open') view(result.ids[0], false, /^(?:\/?open)\b/i.test(user))
       if (result.kind === 'manual') {
         review({})
@@ -540,7 +565,6 @@ const AgentBar = forwardRef(function AgentBar(
   useImperativeHandle(ref, () => ({
     compose,
     fixMetadata,
-    find: (text) => compose(text, true),
     focus: () => compose(),
   }))
   function existingRecord(p) {
@@ -609,7 +633,46 @@ const AgentBar = forwardRef(function AgentBar(
         <div className="response">
           <Sparkles />
           <div className="response-content">
-            {r.kind === 'add' ? (
+            {r.kind === 'reviewFix' ? (
+              tagItem && tagItem.revision === r.revision && model.generation === generation ? (
+                <>
+                  <p>
+                    Check the metadata for “{tagItem.title}” with {author}?{' '}
+                    {web && profile?.online !== false
+                      ? 'This may look up a public identifier or the saved source.'
+                      : ''}
+                  </p>
+                  <button
+                    className="text-button"
+                    disabled={!!busy || saving}
+                    onClick={() => fixMetadata(tagItem)}
+                  >
+                    Check and review
+                  </button>
+                </>
+              ) : (
+                <span>The reference or model changed. Run Fix again.</span>
+              )
+            ) : r.kind === 'offer' ? (
+              <button
+                className="text-button"
+                disabled={!!busy || saving}
+                onClick={() => {
+                  expand(false)
+                  const invoke = { attach, entry: () => review({}), zotero: onZotero, check: onCheck }
+                  invoke[r.operation]?.()
+                }}
+              >
+                {
+                  {
+                    attach: 'Attach local PDF',
+                    entry: 'Create reference',
+                    zotero: 'Import from Zotero',
+                    check: 'Check library',
+                  }[r.operation]
+                }
+              </button>
+            ) : r.kind === 'add' ? (
               <>
                 {!!r.candidates.length && (
                   <div className="candidate-head">
@@ -864,6 +927,48 @@ const AgentBar = forwardRef(function AgentBar(
         }
       }}
     >
+      {correction && (
+        <Modal title="Review metadata" close={() => preview(null)} locked={!!busy} wide>
+          <div className="form repair-review">
+            <h3>{correction.title}</h3>
+            <p className="hint">Checked against {correction.source}</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Saved</th>
+                  <th>Proposed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {correction.changes.map(({ field, before, after, evidence }) => (
+                  <tr key={field}>
+                    <th scope="row">{field}</th>
+                    <td>{before || '—'}</td>
+                    <td>
+                      {after || '—'}
+                      {evidence && (
+                        <details>
+                          <summary>Evidence</summary>
+                          <small>{evidence}</small>
+                        </details>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="line">
+              <button onClick={() => preview(null)} disabled={!!busy}>
+                Cancel
+              </button>
+              <button className="primary" onClick={confirmCorrection} disabled={!!busy}>
+                Apply changes
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {expanded && (turns.length > 0 || busy) && (
         <div className="thread-wrap">
           <div className="thread-head">
@@ -934,7 +1039,8 @@ const AgentBar = forwardRef(function AgentBar(
                 </div>
                 {scope === 'auto' && (
                   <p className="hint">
-                    Questions use the current results. Ask to find papers to search the whole library.
+                    A filter limits this chat to the current results. Choose Whole library to look beyond
+                    them.
                   </p>
                 )}
                 <label className="check">
@@ -947,7 +1053,7 @@ const AgentBar = forwardRef(function AgentBar(
               <input
                 type="checkbox"
                 checked={web}
-                disabled={!!busy}
+                disabled={!webEnabled || !!busy}
                 onChange={(e) => {
                   allowWeb(e.target.checked)
                   localStorage.setItem('paperledge.web', e.target.checked ? 'on' : 'off')
@@ -956,14 +1062,16 @@ const AgentBar = forwardRef(function AgentBar(
               Allow web research
             </label>
             <p className="hint">
-              {profile && profile.search === 'none'
-                ? 'Online searches use public catalogues only.'
-                : 'Online lookups send your search terms to scholarly catalogues or web search.'}{' '}
+              {profile && !profile.online
+                ? 'Online lookups are off in AI providers.'
+                : profile && profile.search === 'none'
+                  ? 'Online searches use public catalogues only.'
+                  : 'Public searches use terms from your request and can try related phrases.'}{' '}
               {profile?.locked
                 ? 'Unlock this model in AI providers.'
                 : connected
                   ? assistantName +
-                    ' can use your request, recent turns, matching metadata and excerpts for answers.'
+                    ' can still use your request, recent turns, matching metadata and excerpts when web research is off.'
                   : 'Sign in or add a provider for meaning-based search and answers.'}
             </p>
             <button

@@ -90,9 +90,9 @@ test('quick matches recognise search prompts and ignore empty or multiline draft
   assert.deepEqual(local(suggestionQuery('1706.03762')), ['att'])
   assert.deepEqual(local(suggestionQuery('open vasawni')), ['att'])
 })
-test('search keeps exact titles first and preserves local matches if ChatGPT fails', async () => {
+test('explicit local search keeps exact titles first and never needs the model', async () => {
   assert.equal(rank([entry('more', 'Attention Is All You Need in Speech'), att], att.title)[0], att)
-  const offline = await run('find Attentoin', {
+  const offline = await run('/find Attentoin', {
     agent: {
       request: async () => {
         throw Error('No network')
@@ -100,7 +100,7 @@ test('search keeps exact titles first and preserves local matches if ChatGPT fai
     },
   })
   assert.deepEqual(offline.ids, ['att'])
-  assert.equal(offline.fallback, true)
+  assert.equal(offline.considered, records.length)
   assert.equal((await run('What does this paper conclude?')).kind, 'login')
 })
 test('recognises DOI, arXiv, multiple direct IDs and deliberate online requests', () => {
@@ -145,7 +145,7 @@ test('signed-out title search uses a public provider and returns verified detail
 test('title resolution shares only the public request, never the library, tags or chat history', async () => {
   const prompts = [],
     urls = []
-  const r = await run('Add the original transformer paper and tag it Confidential', {
+  const r = await run('/add the original transformer paper and tag it Confidential', {
     request: { history: [{ user: 'sensitive' }] },
     agent: {
       request: async ({ prompt }) => {
@@ -167,7 +167,7 @@ test('title resolution shares only the public request, never the library, tags o
 })
 test('direct IDs bypass ChatGPT, failures keep other matches, private PDF links are discarded', async () => {
   let agentCalls = 0
-  const r = await run('add 2010.11929 and 10.3333/thing and 10.4567/fail', {
+  const r = await run('/add 2010.11929 and 10.3333/thing and 10.4567/fail', {
     agent: {
       request: async () => {
         agentCalls++
@@ -207,13 +207,14 @@ test('agent selection handles semantic matches, invalid indices and explicit bou
   const agent = {
     request: async ({ prompt }) => {
       prompts.push(prompt)
-      return { matches: [-9, 0, 0, 4, '1'], action: 'ask', question: '', tags: [] }
+      if (prompts.length === 1) return { action: 'refine', question: 'Image' }
+      if (prompts.length === 2) return { action: 'search', matches: [-9, 0, 4, '1'] }
+      return { action: 'search', matches: [0, 0] }
     },
   }
   const result = await run('the one that turns photos into small squares', {
     agent,
     request: {
-      mode: 'search',
       ids: [vit.id],
       scope: 'results',
       history: [{ user: 'private comment', notes: true }, { user: 'public question' }],
@@ -222,16 +223,17 @@ test('agent selection handles semantic matches, invalid indices and explicit bou
   assert.deepEqual(result.ids, ['vit'])
   assert.equal(result.semantic, true)
   assert.match(prompts[0], /public question/)
-  assert.doesNotMatch(prompts[0], /private comment|Gómez|Vaswani/)
+  assert.doesNotMatch(prompts.join(' '), /private comment|Gómez|Vaswani/)
   assert.equal(
-    (await run('find articles', { agent, request: { scope: 'results', ids: [] } })).empty,
+    (await run('/find articles', { agent, request: { scope: 'results', ids: [] } })).empty,
     true,
   )
-  assert.equal(prompts.length, 1)
+  assert.equal(prompts.length, 3)
 })
-test('a new author lookup in automatic mode searches beyond the previous results', async () => {
+test('an automatic scope cannot silently expand beyond the selected results', async () => {
   const request = { scope: 'results', ids: [vit.id], autoSearch: true }
-  assert.deepEqual((await run('Vaswani', { request })).ids, [att.id])
+  assert.deepEqual((await run('Vaswani', { request })).ids, [])
+  assert.deepEqual((await run('Vaswani')).ids, [att.id])
   for (const scope of ['results', 'item'])
     assert.deepEqual(
       (await run('Vaswani', { request: { ...request, scope, autoSearch: false } })).ids,
@@ -240,7 +242,7 @@ test('a new author lookup in automatic mode searches beyond the previous results
   const agent = {
     request: async ({ schema }) =>
       schema.properties.answer
-        ? { answer: 'Test answer [1]', citations: [1] }
+        ? { action: 'answer', answer: 'Test answer [1]', citations: [1] }
         : { matches: [0], action: 'search' },
   }
   for (const query of [
@@ -256,8 +258,11 @@ test('large libraries include candidates with no literal overlap using a bounded
   const agent = {
     request: async ({ prompt, schema }) => {
       const obj = JSON.parse(prompt.slice(prompt.indexOf('{')))
-      if (schema.properties.queries) return { queries: ['image recognition', 'Dosovitskiy'] }
-      assert.equal(obj.catalogue.length, 120)
+      if (!obj.steps.length) {
+        assert.equal(obj.catalogue.length, 0)
+        return { action: 'refine', question: 'Dosovitskiy' }
+      }
+      assert.equal(obj.catalogue.length, 1)
       return { action: 'search', matches: [obj.catalogue.findIndex((i) => i.title === vit.title)] }
     },
   }
@@ -267,31 +272,35 @@ test('large libraries include candidates with no literal overlap using a bounded
     request: { selected: 'item0' },
   })
   assert.equal(result.scopeSize, 1001)
-  assert.equal(result.considered, 120)
+  assert.equal(result.considered, 1)
   assert.deepEqual(result.ids, ['vit'])
 })
-test('a model cannot initiate a public search by itself', async () => {
+test('a private reader cannot release its own public search terms', async () => {
   let contacted = false
   const result = await run('something about elephants', {
-    agent: { request: async () => ({ action: 'discover', matches: [], question: '', tags: [] }) },
+    agent: {
+      request: async ({ purpose, prompt }) => {
+        if (purpose === 'choose public search terms')
+          return { topic: 'previous private record', readLinks: false }
+        if (!JSON.parse(prompt.split('\n').at(-1)).steps.length)
+          return { action: 'scholar', question: 'previous private record' }
+        return { action: 'answer', answer: 'No authorised topic.' }
+      },
+    },
     get: async () => {
       contacted = true
     },
   })
-  assert.equal(result.kind, 'suggest')
+  assert.equal(result.kind, 'answer')
   assert.equal(contacted, false)
 })
-test('open, follow-up, tags and note drafts use the selected record with no public lookup', async () => {
+test('signed-out open, follow-up, tags and note drafts use the selected record with no public lookup', async () => {
   let network = 0
   const services = {
     get: async () => {
       network++
     },
-    agent: {
-      request: async () => {
-        network++
-      },
-    },
+    agent: null,
   }
   assert.equal(chosenNumber('show the second one'), 1)
   assert.equal(chosenNumber('add the first one'), 0)

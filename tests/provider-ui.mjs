@@ -53,14 +53,30 @@ const server = createServer(async (req, res) => {
         paused.resolve()
         await gate.promise
       }
-      result = { action: 'ask', matches: [0], question: 'When were the birds first seen?', tags: [] }
-    } else if (properties.citations) {
-      result = {
-        answer: first ? 'First seen in April [1].' : 'The birds arrived in April [1].',
-        citations: [1],
-      }
+      const input = JSON.parse(prompt.split('\n').at(-1))
+      const plan = { matches: [], question: '', tags: [], citations: [], answer: '', quotes: [] }
+      if (input.user.includes('tide predictions')) {
+        assert.ok(!input.actions.some((tool) => ['web', 'scholar', 'visit'].includes(tool)))
+        result = { ...plan, action: 'answer', answer: 'Online lookup is off for this provider.' }
+      } else if (input.user.includes(publicQuery)) {
+        result = input.steps.length
+          ? { ...plan, action: 'add', citations: [1] }
+          : { ...plan, action: 'web' }
+      } else if (!input.steps.length)
+        result = { ...plan, action: 'read', question: 'When were the birds first seen?' }
+      else
+        result = {
+          ...plan,
+          action: 'answer',
+          answer: first ? 'First seen in April [1].' : 'The birds arrived in April [1].',
+          citations: [1],
+        }
+    } else if (properties.topic) {
+      result = { topic: publicQuery, readLinks: false }
     } else if (properties.authors) {
       result = {
+        placeholderTitle: false,
+        useRecord: false,
         title,
         authors: ['Amina Dale', 'Robin May'],
         year: '2025',
@@ -116,6 +132,15 @@ function start(load, article) {
     }
   }
   load('./import.cjs').download = async (url) => {
+    if (url === article.url) {
+      log.articles.push(url)
+      return {
+        url,
+        data: Buffer.from(
+          '<title>' + article.title + '</title><p>A public report on survey data for coastal birds.</p>',
+        ),
+      }
+    }
     log.catalogues.push(url)
     return { data: Buffer.from(JSON.stringify({ results: [], message: { items: [] } })) }
   }
@@ -237,6 +262,10 @@ try {
   await picker.selectOption(harbour)
   await page.locator('.composer select[aria-busy=false]').waitFor()
   assert.equal((await profiles()).selected, harbour)
+  await page.getByTitle(/Web research off/).click()
+  assert.equal(await page.getByLabel('Allow web research').isChecked(), false)
+  assert.equal(await page.getByLabel('Allow web research').isDisabled(), true)
+  await page.getByTitle(/Web research off/).click()
   assert.ok(!JSON.stringify(await state()).includes(key))
   const persisted = await readFile(join(home, 'assistant-providers.json'), 'utf8')
   assert.ok(!persisted.includes(key))
@@ -244,16 +273,16 @@ try {
   assert.equal(restarted.get(), harbour)
   assert.throws(() => restarted.bound(), /Unlock/)
   await button('Fix', page.locator('.record')).click()
+  await page.locator('.repair-review').getByRole('button', { name: 'Apply changes' }).click()
   await page.locator('.repair-info').filter({ hasText: 'compatible model' }).waitFor()
   assert.match(await readFile(info, 'utf8'), /Fieldwork Reports/)
   assert.ok(!/harbour-local|disposable-session-key/i.test(await readFile(info, 'utf8')))
   assert.deepEqual(await trace(), { blocked: [], catalogues: [], articles: [] })
   await submit('Search online for tide predictions')
-  await page.getByText(/Choose a search service/).waitFor()
+  await page.getByText(/Online lookup is off/).waitFor()
   assert.deepEqual(searches, [])
   const catalogues = (await trace()).catalogues
-  assert.equal(catalogues.length, 2)
-  assert.ok(catalogues.every((link) => decodeURIComponent(link).includes('tide predictions')))
+  assert.deepEqual(catalogues, [])
   await submit('/ask When did birds arrive? HOLD_FIRST_TURN')
   await Promise.race([
     paused.promise,
@@ -288,7 +317,9 @@ try {
   await page.locator('.candidate').filter({ hasText: publicQuery }).waitFor()
   assert.deepEqual(searches, [publicQuery])
   assert.deepEqual((await trace()).articles, [article.url])
-  assert.ok(!/North Haven|INTERNAL_PDF|PRIVATE_SHARED|HOLD_FIRST/.test(calls.at(-1).prompt))
+  const selector = calls.findLast((c) => c.task === 'topic')
+  assert.ok(selector)
+  assert.ok(!/North Haven|INTERNAL_PDF|PRIVATE_SHARED|HOLD_FIRST/.test(selector.prompt))
   await instance.evaluate(({ nativeTheme }) => {
     nativeTheme.themeSource = 'dark'
   })

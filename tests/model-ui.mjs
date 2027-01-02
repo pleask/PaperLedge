@@ -37,13 +37,13 @@ function startFixture(load) {
   globalThis.resume = gate.resolve
   load('./terra-session.cjs').createReader = () => ({
     close() {},
-    async request({ model, schema }) {
+    async request({ model, prompt }) {
       requests.push(model)
-      if (schema.properties.action) {
-        await gate.promise
-        return { action: 'ask', matches: [0], question: '', tags: [] }
-      }
-      return { answer: 'The count peaked in April [1].', citations: [1] }
+      await gate.promise
+      const input = JSON.parse(prompt.split('\n').at(-1))
+      if (!input.steps.length) return { action: 'read', question: 'bird count' }
+      if (!input.evidence.length) throw Error('Missing local evidence')
+      return { action: 'answer', answer: 'The count peaked in April [1].', citations: [1] }
     },
   })
   load('./main.cjs')
@@ -167,7 +167,7 @@ try {
   await snap('-narrow')
 
   await draft.press('Enter')
-  await page.getByText(/Matching your request/).waitFor()
+  await page.getByText(/Considering your request/).waitFor()
   await change(composer, luna)
   await instance.evaluate(() => globalThis.resume())
   const answers = page.locator('.turn').filter({ hasText: /count peaked in April/ })

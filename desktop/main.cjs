@@ -14,7 +14,7 @@ const { prepareSnapshot, maxEnvelope } = require('./archive.cjs')
 const { parseCapture, parseClipFile, download, lookup, fetchPDF, publicURL } = require('./import.cjs')
 const { textOf } = require('./research.cjs')
 const { prominentHeading, placeholder } = require('./titles.cjs')
-const { repairIntent, repairReferences, prepareCandidates } = require('./repair.cjs')
+const { repairReview, repairIntent, repairReferences, prepareCandidates } = require('./repair.cjs')
 const { command } = require('./command.cjs')
 const linux = process.platform === 'linux' ? require('./linux.cjs') : null
 const selfTest = process.argv.includes('--shelf-self-test')
@@ -60,6 +60,7 @@ const pending = [],
   localFiles = new Map()
 // Only the main process can issue a link preview. The renderer never supplies
 // a URL to the operating system when opening an unsaved search result.
+const repairQueue = repairReview()
 const previews = new Map()
 function stageCandidate(candidate) {
   const item = stageCapture(candidate, true)
@@ -74,7 +75,12 @@ function stageCandidate(candidate) {
   // Never accept a URL, free-form source text or library ID from chat history.
   const source =
     item.origin && item.origin !== 'Library'
-      ? { ...item, clip: item.clip?.slice(0, 40000), passage: undefined }
+      ? {
+          ...item,
+          clip: item.clip?.slice(0, 40000),
+          publicText: item.pdf ? item.passage : undefined,
+          passage: undefined,
+        }
       : undefined
   previews.set(previewTicket, { url, source, libraryId: library ? hash(library.root) : '' })
   if (previews.size > 160) previews.delete(previews.keys().next().value)
@@ -524,7 +530,7 @@ handler('fullText', async (key, op, options = {}) => {
   return result
 })
 let citationSearch
-handler('citedBy', async (key, id, ticket, cancel) => {
+handler('citedBy', async (key, id, ticket, cancel, review) => {
   const lib = library
   if (!lib || key !== hash(lib.root)) throw Error('The library changed. Search again.')
   if (cancel) {
@@ -535,7 +541,11 @@ handler('citedBy', async (key, id, ticket, cancel) => {
   const job = { ticket, controller: new AbortController() }
   citationSearch = job
   try {
-    const result = await citedBy(lib, id, fullText, job.controller.signal)
+    const model = providers.get()
+    if (review && model !== review.model) throw Error('The selected model changed. Try again.')
+    const reader = review ? assistant(model).agent : undefined
+    if (review && !reader) throw Error('Sign in or select a reader to check citation styles.')
+    const result = await citedBy(lib, id, fullText, job.controller.signal, reader)
     if (lib !== library) throw Error('The library changed. Search again.')
     return result
   } finally {
@@ -818,6 +828,7 @@ handler('command', async (key, request, expectedModel) => {
       lib: here,
       request,
       ...assistant(model),
+      fullText,
       priorSources: (Array.isArray(request.sources) ? request.sources : [])
         .slice(0, 4)
         .map((ticket) => previews.get(ticket))
@@ -829,10 +840,26 @@ handler('command', async (key, request, expectedModel) => {
       },
       extract: (file, signal) => textOf(helper('ShelfText'), file, 160, signal),
     }
-    if (here && repairIntent(request.text, request.mode)) {
+    if (request.mode === 'confirmFix') {
+      return await serial(async () => {
+        if (!here || here !== library) throw Error('The library changed.')
+        current.signal.throwIfAborted()
+        const result = await repairQueue.confirm(here, model, request.ticket)
+        return { ...result, state: state() }
+      })
+    }
+    if (
+      here &&
+      (request.fixMetadata === true || !task.agent || /^\//.test(request.text.trim())) &&
+      repairIntent(request.text, request.mode)
+    ) {
       return await serial(async () => {
         if (library !== here) throw Error('The library changed.')
-        const result = await repairReferences(task)
+        const result = await repairReferences({
+          ...task,
+          review: (item, fields) => repairQueue.stage(here, model, item, fields),
+        })
+        if (result.kind === 'repairPreview') return result
         return { ...result, state: state() }
       })
     }

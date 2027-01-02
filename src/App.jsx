@@ -136,6 +136,7 @@ function App() {
     }
     tell('')
     setResult(null)
+    return true
   }
   function reset(id = '') {
     setLocal('')
@@ -697,9 +698,13 @@ function App() {
                   <div className="active-filter" title={query}>
                     <button
                       className="edit-filter"
-                      title="Edit search in the PaperLedge bar"
+                      title="Edit in local search"
                       aria-label="Edit filter"
-                      onClick={() => assistant.current?.find(query)}
+                      onClick={() => {
+                        if (!clearSearch()) return
+                        setLocal(query)
+                        requestAnimationFrame(focusSearch)
+                      }}
                     >
                       <Search />
                       <span className="truncate">{query}</span>
@@ -984,6 +989,7 @@ function App() {
                   </div>
                 ) : panel === 'Reading' ? (
                   <Reading
+                    model={model}
                     key={it.id}
                     state={s}
                     it={it}

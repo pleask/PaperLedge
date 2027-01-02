@@ -184,7 +184,7 @@ function rankedMatches(list, query, { loose = false } = {}) {
   const tokens = main.length ? main : key.length ? key : terms
   const aliases = queryAliases(key)
   const results = []
-  const years = tokens.filter((t) => /^(?:18|19|20)\d\d$/.test(t))
+  const years = tokens.filter((t) => /^\d{4}$/.test(t))
   for (const item of list) {
     const d = index(item)
     if (identifier && (identifier.pathname || /^https?:/i.test(text))) {

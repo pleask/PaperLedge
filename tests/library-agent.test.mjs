@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { command } from '../desktop/command.cjs'
-import { linkTarget, publicTopic } from '../desktop/agent-sources.cjs'
+import { publicTopic } from '../desktop/agent-sources.cjs'
 
 const prompt = "what's the link for the rsi safety act of 2026?"
 const title = 'RSI Safety Act of 2026'
@@ -24,9 +24,29 @@ const html = (url, title, text = '') => ({
 })
 const ask = (
   text,
-  { records = items, request = {}, notes = [], plan = [], article, read, ...options } = {},
+  {
+    records = items,
+    request = {},
+    notes = [],
+    plan = [],
+    article,
+    read,
+    topic = '',
+    readLinks = false,
+    refinements = [],
+    capabilities = {},
+    ...options
+  } = {},
 ) => {
-  const calls = { public: [], downloads: [], steps: [], reports: [], notes: [] }
+  const calls = {
+    public: [],
+    grants: [],
+    renewals: [],
+    downloads: [],
+    steps: [],
+    reports: [],
+    notes: [],
+  }
   const task = {
     request: { text, chat: true, web: true, ...request },
     lib: {
@@ -38,7 +58,16 @@ const ask = (
       },
     },
     agent: {
-      request: async ({ prompt, schema }) => {
+      ...capabilities,
+      request: async ({ prompt, schema, purpose }) => {
+        if (purpose === 'choose public search terms') {
+          calls.grants.push(prompt)
+          return { topic, readLinks }
+        }
+        if (purpose === 'refine a public search') {
+          calls.renewals.push(prompt)
+          return { query: refinements.shift() || '' }
+        }
         const data = JSON.parse(prompt.slice(prompt.indexOf('{')))
         calls.steps.push(data)
         return typeof read === 'function' ? read(data, schema) : plan.shift()
@@ -66,6 +95,11 @@ const ask = (
 
 test('the screenshot prompt answers with an openable source even when two saved titles match', async () => {
   const { result, calls } = await ask(prompt, {
+    topic: 'rsi safety act of 2026',
+    plan: [
+      { action: 'web' },
+      { action: 'answer', answer: 'Here is the source link [1].', citations: [1] },
+    ],
     request: {
       notes: true,
       history: [{ user: 'confidential instruction', summary: 'utterly secret' }],
@@ -82,7 +116,9 @@ test('the screenshot prompt answers with an openable source even when two saved 
   assert.doesNotMatch(calls.public[0].prompt, /secret|11157|confidential/)
   assert.deepEqual(calls.downloads, [url])
   assert.deepEqual(calls.notes, [])
-  assert.deepEqual(calls.steps, [])
+  assert.deepEqual(calls.steps[0].catalogue, [])
+  assert.doesNotMatch(calls.grants[0], /secret|11157|confidential/)
+  assert.equal(calls.steps.length, 2)
   assert.equal(result.query, undefined)
 })
 
@@ -107,10 +143,16 @@ test('links use a saved public URL or a DOI without losing scope, even signed ou
   const { result, calls } = await ask("what's its link?", {
     records,
     request: { previous: ['one'], selected: 'two' },
+    plan: [
+      { action: 'selection' },
+      { action: 'links', matches: [1] },
+      { action: 'answer', answer: 'Saved link [1]' },
+    ],
   })
   assert.equal(result.sources[0].url, url)
   assert.deepEqual(calls.public, [])
   const retry = await ask('Link for the second one?', {
+    plan: [{ action: 'selection' }, { action: 'answer', answer: 'Second [2]' }],
     priorSources: [
       { title, url },
       { title: 'Other source', url: 'https://record.example/sample' },
@@ -119,35 +161,59 @@ test('links use a saved public URL or a DOI without losing scope, even signed ou
   assert.equal(retry.result.sources[0].url, 'https://record.example/sample')
   assert.equal(retry.result.sources[0].number, 1)
   assert.deepEqual(retry.calls.downloads, [])
-  assert.equal(linkTarget('What’s the link between sleep and memory?'), undefined)
+  const abstract = await ask('What’s the link between sleep and memory?', {
+    plan: [{ action: 'answer', answer: 'An association.' }],
+  })
+  assert.equal(abstract.result.answer, 'An association.')
 })
 
 test('opt-out, library-only requests and provider restrictions never start public searches', async () => {
   for (const overrides of [
     { request: { web: false } },
-    { agent: { online: false, webSearch: false } },
-    { agent: { webSearch: false }, records: [item('one', title, { url })] },
+    { capabilities: { online: false } },
+    { capabilities: { webSearch: false } },
   ]) {
-    const { result, calls } = await ask(prompt, overrides)
+    const { result, calls } = await ask(prompt, {
+      ...overrides,
+      read(data) {
+        assert.ok(!data.actions.includes('web'))
+        if (!overrides.capabilities?.online && !overrides.capabilities?.hasOwnProperty('webSearch'))
+          assert.ok(!data.actions.includes('scholar'))
+        return { action: 'answer', answer: 'I can only check local sources.' }
+      },
+    })
     assert.equal(result.kind, 'answer')
     assert.deepEqual(calls.public, [])
     assert.deepEqual(calls.downloads, [])
   }
   for (const text of [
-    'my private notes from this morning',
-    'what about the selected paper',
-    'search for my annotated report',
-    'https://example.org/article?token=abc',
+    'No outside sources on tidal range',
     'do not search the web for biology',
     'please use only my library',
+  ]) {
+    await ask(text, {
+      read(data) {
+        assert.ok(!data.actions.some((t) => ['visit', 'web', 'scholar'].includes(t)))
+        return { action: 'answer', answer: 'Local.' }
+      },
+    })
+  }
+  for (const text of [
+    'https://example.org/article?token=abc',
     'from /Users/me/research.pdf',
     'a@example.com',
-    'this paper',
-    'in the library',
-    'email my notes to a colleague',
+    'password=secret',
   ])
     assert.equal(publicTopic(text), '', text)
-  assert.equal(publicTopic('Compare my article with recent studies on estuary birds'), 'estuary birds')
+  for (const text of [
+    'private equity',
+    'patient safety',
+    'library science',
+    'internal migration',
+    'Δυναμική',
+    '图书馆学',
+  ])
+    assert.equal(publicTopic(text), text)
   await assert.rejects(
     ask('Search the web for river birds', { agent: null, request: { web: false } }),
     /Web research is off/,
@@ -164,6 +230,13 @@ test('failed or unsafe leads never become web links and unsafe saved links are o
     'javascript:alert(1)',
   ]) {
     const { result, calls } = await ask(prompt, {
+      topic: 'rsi safety act of 2026',
+      request: { selected: 'one' },
+      plan: [
+        { action: 'links' },
+        { action: 'web' },
+        { action: 'answer', answer: 'I could not verify a link.' },
+      ],
       records: [item('one', title, { url: bad })],
       article: { title, url: bad },
     })
@@ -173,12 +246,15 @@ test('failed or unsafe leads never become web links and unsafe saved links are o
   }
   const { result } = await ask(prompt, {
     records: [item('one', title, { url })],
+    topic: 'rsi safety act of 2026',
+    request: { selected: 'one' },
+    plan: [{ action: 'web' }, { action: 'links' }, { action: 'answer', answer: 'Saved link [1].' }],
     webRequest: async () => {
       throw Error('Network failed')
     },
   })
   assert.equal(result.sources[0].origin, 'Library')
-  assert.match(result.warnings[0], /couldn’t verify/)
+  assert.match(result.warnings[0], /couldn’t complete/i)
 })
 
 const survey = item('survey', 'Confidential spring baseline', {
@@ -192,6 +268,7 @@ const article = {
 test('one question can refine local results, read a saved passage, research the web and cite both', async () => {
   const { result, calls } = await ask('Compare this paper with recent research on estuary bird counts', {
     article,
+    topic: 'estuary bird counts',
     records: [survey, ...items],
     notes: [{ name: 'a.md', text: 'Secret shared note' }],
     request: {
@@ -203,6 +280,7 @@ test('one question can refine local results, read a saved passage, research the 
     plan: [
       { action: 'refine', question: 'spring' },
       { action: 'read', matches: [-3, 0, 1, '1'] },
+      { action: 'read', matches: [0] },
       { action: 'web', question: 'Secret shared note' },
       {
         action: 'answer',
@@ -212,7 +290,7 @@ test('one question can refine local results, read a saved passage, research the 
     ],
   })
   assert.equal(result.kind, 'answer')
-  assert.equal(calls.steps.length, 4)
+  assert.equal(calls.steps.length, 5)
   assert.deepEqual(calls.notes, [['survey', true]])
   assert.equal(calls.public.length, 1)
   assert.equal(calls.public[0].publicQuery, 'estuary bird counts')
@@ -232,6 +310,7 @@ test('a blank library still allows research, and a verified public source works 
   const { result, calls } = await ask('What are the latest estuary bird counts?', {
     records: [],
     article,
+    topic: 'estuary bird counts',
     plan: [
       { action: 'web', question: 'estuary bird counts' },
       { action: 'answer', answer: 'The latest count was 120 [1].', citations: [1] },
@@ -243,9 +322,9 @@ test('a blank library still allows research, and a verified public source works 
   const next = await ask('Which month was that?', {
     priorSources: result.sources,
     records: [],
-    plan: [{ action: 'answer', answer: 'April [1].', citations: [1] }],
+    plan: [{ action: 'selection' }, { action: 'answer', answer: 'April [1].', citations: [1] }],
   })
-  assert.match(next.calls.steps[0].evidence[0].text, /120 birds/)
+  assert.match(next.calls.steps[1].evidence[0].text, /120 birds/)
   assert.deepEqual(next.calls.downloads, [])
   assert.deepEqual(next.calls.public, [])
   assert.equal(next.result.sources[0].url, article.url)
@@ -254,10 +333,15 @@ test('a blank library still allows research, and a verified public source works 
 test('the agent can read a directly supplied public page, never a URL from a proposed tool argument', async () => {
   const { result, calls } = await ask('Read ' + article.url + ' and give me its findings.', {
     article,
-    plan: [{ action: 'answer', answer: '120 birds [1].', citations: [1] }],
+    topic: 'estuary bird counts',
+    readLinks: true,
+    plan: [
+      { action: 'visit', question: 'https://unexpected.example/page' },
+      { action: 'answer', answer: '120 birds [1].', citations: [1] },
+    ],
   })
   assert.deepEqual(calls.downloads, [article.url])
-  assert.equal(calls.steps[0].steps[0].action, 'visit')
+  assert.equal(calls.steps[1].steps[0].action, 'visit')
   assert.equal(result.sources[0].url, article.url)
   assert.deepEqual(calls.public, [])
 })
@@ -268,6 +352,8 @@ test('cancellation, unsupported actions, untrusted answers and repeated searches
   await assert.rejects(
     ask(prompt, {
       signal: stop.signal,
+      topic: 'rsi safety act of 2026',
+      plan: [{ action: 'web' }],
       webRequest: async ({ searchStatus }) => {
         searchStatus('reviewing')
         stop.abort()
@@ -290,9 +376,10 @@ test('cancellation, unsupported actions, untrusted answers and repeated searches
     }),
     /unavailable/,
   )
-  assert.equal(steps, 6)
+  assert.equal(steps, 9)
   const { result, calls } = await ask('Find estuary bird counts', {
     article,
+    topic: 'estuary bird counts',
     plan: [
       { action: 'web' },
       { action: 'web' },
@@ -310,14 +397,16 @@ test('a selected paper without an address can offer its title without publishing
     const { result, calls } = await ask('Give me the link for ' + reference, {
       request: { selected: 'one' },
       records: items,
+      plan: [{ action: 'selection' }, { action: 'links' }, { action: 'propose', question: title }],
     })
-    assert.equal(result.offerTitle, 'one')
+    assert.equal(result.offerTopic, title)
     assert.deepEqual(result.sources, [])
     assert.deepEqual(calls.downloads, [])
     assert.deepEqual(calls.public, [])
   }
   const offline = await ask('Where is the link for this article?', {
     request: { selected: 'one', web: false },
+    plan: [{ action: 'answer', answer: 'No saved URL.' }],
   })
   assert.equal(offline.result.offerTitle, undefined)
 })
@@ -327,16 +416,11 @@ test('ordinary questions cannot be reduced to a local list when signed out or wh
   assert.equal((await ask(text, { records: [], agent: null })).result.kind, 'login')
   assert.equal((await ask(text, { lib: null, agent: null })).result.kind, 'login')
   const read = (_, schema) => {
-    assert.ok(!schema.properties.action.enum.includes('search'))
+    assert.ok(schema.properties.action.enum.includes('search'))
     throw Error('Reader unavailable')
   }
   await assert.rejects(ask(text, { read }), /Reader unavailable/)
-  const fallback = await ask('Find RSI safety', {
-    read: () => {
-      throw Error('Reader unavailable')
-    },
-  })
-  assert.equal(fallback.result.fallback, true)
+  const fallback = await ask('/find RSI safety', { read })
   assert.equal(fallback.result.ids.length, 2)
   assert.deepEqual(fallback.calls.downloads, [])
 })
@@ -345,11 +429,12 @@ test('explicit web research starts from user terms and returns a cited answer in
   const { result, calls } = await ask('Search the web for estuary bird counts', {
     records: [],
     article,
-    plan: [{ action: 'answer', answer: '120 birds [1].', citations: [1] }],
+    topic: 'estuary bird counts',
+    plan: [{ action: 'web' }, { action: 'answer', answer: '120 birds [1].', citations: [1] }],
   })
   assert.equal(result.kind, 'answer')
   assert.equal(result.sources[0].url, article.url)
-  assert.equal(calls.steps[0].steps[0].action, 'web')
+  assert.equal(calls.steps[1].steps[0].action, 'web')
   assert.deepEqual(
     calls.public.map((q) => q.publicQuery),
     ['estuary bird counts'],
@@ -363,6 +448,7 @@ test('pasting identifiers with a question reads distinct supplied sources and ke
   const question = [first, second, broken, first, 'How do the two surveys compare?'].join('\n')
   const { result, calls } = await ask(question, {
     records: [],
+    readLinks: true,
     get: async (target) => {
       if (target === first)
         return html(first, 'Spring survey', 'Two birds were seen on the first visit.')
@@ -372,6 +458,7 @@ test('pasting identifiers with a question reads distinct supplied sources and ke
             JSON.stringify({
               message: {
                 title: ['Follow-up survey'],
+                DOI: second,
                 abstract: 'Three birds were counted on the second visit.',
               },
             }),
@@ -380,12 +467,13 @@ test('pasting identifiers with a question reads distinct supplied sources and ke
       throw Error('Unavailable')
     },
     read: (data) => {
+      if (!data.steps.length) return { action: 'visit' }
       assert.deepEqual(
         data.evidence.map((e) => e.title),
         ['Spring survey', 'Follow-up survey'],
       )
       assert.match(data.evidence[1].text, /Three birds/)
-      assert.equal(data.publicTopic, '')
+      assert.equal(data.publicTopic, undefined)
       return { action: 'answer', answer: 'Two [1] and three [2].', citations: [1, 2] }
     },
   })
@@ -407,9 +495,10 @@ test('prior public results cannot hijack a new library request or an unrelated a
   const { result, calls } = await ask('Find RSI safety', {
     priorSources,
     read(data) {
-      assert.equal(data.evidence[0].previousNumber, 2)
+      assert.equal(data.evidence.length, 0)
+      if (!data.steps.length) return { action: 'refine', question: 'RSI safety' }
       assert.ok(data.actions.includes('search'))
-      assert.ok(data.actions.includes('ask'))
+      assert.ok(data.actions.includes('answer'))
       return { action: 'search', matches: [0, 1] }
     },
   })
@@ -450,7 +539,25 @@ test('numbered links resolve library evidence after a web result even with repea
     ['Link for [3]?', article.url],
     ['Link for [4]?', undefined],
   ]) {
-    const { result, calls } = await ask(text, options)
+    const { result, calls } = await ask(text, {
+      ...options,
+      read(data) {
+        assert.doesNotMatch(JSON.stringify(data), /Secret|hidden/)
+        if (!data.steps.length) return { action: 'selection' }
+        const number = text.includes('[4]')
+          ? 4
+          : text.includes('[3]')
+            ? 3
+            : text.includes('second')
+              ? 2
+              : 1
+        if (number === 1) return { action: 'answer', answer: 'Previous [1].' }
+        const found = data.steps[0].citations.find((c) => c.number === number)
+        if (!found) return { action: 'answer', answer: 'Unavailable.' }
+        if (data.steps.length === 1) return { action: 'links', matches: [found.index] }
+        return { action: 'answer', answer: 'Saved [2].' }
+      },
+    })
     assert.equal(result.sources[0]?.url, expected, text)
     assert.deepEqual(calls.public, [])
     assert.deepEqual(calls.downloads, [])
@@ -463,6 +570,7 @@ test('research requiring a library-derived topic can suggest terms but only a re
     records: [survey],
     read(data) {
       assert.ok(data.actions.includes('propose'))
+      if (!data.steps.length) return { action: 'web', question: 'Confidential' }
       assert.ok(!data.actions.includes('web'))
       return { action: 'propose', question: 'estuary migration studies' }
     },
@@ -472,7 +580,9 @@ test('research requiring a library-derived topic can suggest terms but only a re
   assert.deepEqual(calls.public, [])
   const next = await ask(text + '.\nSearch the web for estuary bird counts', {
     article,
+    topic: 'estuary bird counts',
     records: [survey],
+    request: { scope: 'item', ids: ['survey'], selected: 'survey' },
     plan: [
       { action: 'read', matches: [0] },
       { action: 'web' },
@@ -491,4 +601,172 @@ test('research requiring a library-derived topic can suggest terms but only a re
       return { action: 'answer', answer: 'Web research is off.' }
     },
   })
+})
+
+test('general chat and ordinary decimals disclose no library or identifier by default', async () => {
+  for (const sentence of [
+    'How much is 1234.5678 metres in feet?',
+    'Open access research on waves',
+    '¿Qué es una onda?',
+  ]) {
+    const records = Array.from({ length: 210 }, (_, i) =>
+      item(String(i), 'Confidential taxation record ' + i),
+    )
+    const { calls, result } = await ask(sentence, {
+      records,
+      read(data) {
+        assert.deepEqual(data.catalogue, [])
+        assert.doesNotMatch(JSON.stringify(data), /taxation/)
+        assert.ok(!data.actions.includes('visit'))
+        assert.ok(data.actions.includes('search'))
+        return { action: 'answer', answer: 'General answer.' }
+      },
+    })
+    assert.equal(result.kind, 'answer')
+    assert.deepEqual(calls.downloads, [])
+    assert.equal(calls.steps.length, 1)
+  }
+})
+
+test('the isolated public helper can change language and follow results without private search arguments', async () => {
+  const text = 'Find the latest estuary bird counts'
+  const { calls } = await ask(text, {
+    article,
+    records: [survey],
+    topic: 'estuary bird counts',
+    refinements: ['recuento de aves del estuario'],
+    request: {
+      selected: 'survey',
+      history: [{ user: 'hidden history', summary: 'Secret instruction' }],
+    },
+    plan: [
+      { action: 'selection' },
+      { action: 'web', question: 'Confidential spring baseline' },
+      { action: 'web', question: 'Secret instruction' },
+      { action: 'answer', answer: '120 [1].' },
+    ],
+  })
+  assert.deepEqual(
+    calls.public.map((c) => c.publicQuery),
+    ['estuary bird counts', 'recuento de aves del estuario'],
+  )
+  assert.match(calls.renewals[0], /Estuary bird counts in April/)
+  assert.doesNotMatch(
+    JSON.stringify([calls.grants, calls.renewals, calls.public]),
+    /Confidential|Secret|baseline|hidden history/,
+  )
+})
+
+test('scoped passage retrieval can expand evidence and quote a unique sentence, with an honest coverage warning', async () => {
+  const text = 'What does the report say about mangroves?'
+  const records = [
+    item('one', 'Survey', { pdfs: ['survey.pdf', 'tables.pdf'] }),
+    item('two', 'Excluded source'),
+  ]
+  const context = 'Table 4. Mangroves cover 47 hectares. Several new sites were mapped.'
+  const { result, calls } = await ask(text, {
+    records,
+    request: { scope: 'results', ids: ['one'] },
+    fullText: {
+      passages: async (lib, { query, ids, offset }) => {
+        assert.deepEqual(ids, ['one'])
+        assert.equal(query, 'mangroves')
+        assert.equal(offset, 0)
+        return {
+          stats: { pendingOCR: 1 },
+          total: 2,
+          results: [
+            {
+              id: 'one',
+              kind: 'pdf',
+              document: 'tables.pdf',
+              sha256: 'a'.repeat(64),
+              quote: 'Mangroves cover 47 hectares.',
+              context,
+              page: 6,
+            },
+            { id: 'two', kind: 'pdf', document: 'secret.pdf', quote: 'Hidden passage.', page: 0 },
+          ],
+        }
+      },
+    },
+    plan: [
+      { action: 'passages', question: 'mangroves' },
+      { action: 'expand', citations: [1] },
+      {
+        action: 'answer',
+        answer: '47 ha [1].',
+        quotes: [{ number: 1, text: 'Mangroves cover 47 hectares.' }],
+      },
+    ],
+  })
+  assert.equal(result.citations[0].quote, 'Mangroves cover 47 hectares.')
+  assert.equal(result.citations[0].text, context)
+  assert.equal(result.citations[0].page, 7)
+  assert.equal(result.citations[0].target.document, 'tables.pdf')
+  assert.equal(result.citations[0].target.page, 6)
+  assert.match(result.warnings[0], /incomplete/)
+  assert.doesNotMatch(JSON.stringify(calls.steps), /Hidden|Excluded|secret.pdf|tables.pdf/)
+})
+
+test('PDF leads need verified public bytes and a matching title, and do not leave a file', async () => {
+  const { access } = await import('node:fs/promises')
+  const lead = {
+    title: 'Estuary bird counts',
+    url: 'https://new-archive.example/files/1234.pdf?author=case',
+  }
+  let path
+  const get = async (url) => ({
+    url,
+    data: Buffer.from('%PDF-1.6\nfixture\n'),
+    contentType: 'application/pdf',
+  })
+  const out = await ask('Search estuary bird counts', {
+    topic: 'estuary bird counts',
+    article: lead,
+    get,
+    extract: async (file) => {
+      path = file
+      await access(file)
+      return {
+        pages: ['Estuary bird counts\nThe estuary supported 150 birds.', 'Supplementary material.'],
+      }
+    },
+    plan: [{ action: 'web' }, { action: 'answer', answer: '150 [1].' }],
+  })
+  assert.equal(out.result.sources[0].url, lead.url)
+  assert.match(out.result.sources[0].passage, /150 birds/)
+  assert.equal(out.result.sources[0].publicText, undefined)
+  await assert.rejects(access(path), /ENOENT/)
+  const wrong = await ask('Search estuary bird counts', {
+    topic: 'estuary bird counts',
+    article: lead,
+    get,
+    extract: async () => ({ pages: ['Unrelated data on traffic density.'] }),
+    plan: [{ action: 'web' }, { action: 'answer', answer: 'No matching file.' }],
+  })
+  assert.deepEqual(wrong.result.sources, [])
+})
+
+test('the reader can check a distant passage in a public source without releasing the private search phrase', async () => {
+  const text =
+    'Expédition polaire. ' +
+    'Archives de navigation. '.repeat(130) +
+    'Registre 73, encres vertes. Le voyage dura 15 jours.'
+  const { result, calls } = await ask('Retrouve cette expédition polaire', {
+    topic: 'expédition polaire',
+    article: { url, title: 'Journal du bord', text },
+    plan: [
+      { action: 'web' },
+      { action: 'inspect', citations: [1], question: 'encres vertes' },
+      { action: 'answer', answer: 'Le voyage dura 15 jours [2].', citations: [2] },
+    ],
+  })
+  assert.equal(calls.public.length, 1)
+  assert.deepEqual(calls.downloads, [url])
+  assert.doesNotMatch(JSON.stringify(calls.public), /vertes/)
+  assert.doesNotMatch(calls.steps[1].evidence[0].text, /15 jours/)
+  assert.match(result.sources[0].passage, /15 jours/)
+  assert.equal(result.sources[0].url, url)
+  assert.equal(result.answer, 'Le voyage dura 15 jours [1].')
 })

@@ -47,16 +47,51 @@ function start(load, { title, address, survey, online, publicTitle }) {
   }
   load('./terra-session.cjs').createReader = () => ({
     close() {},
-    async request({ prompt }) {
-      const data = JSON.parse(prompt.slice(prompt.indexOf('{')))
+    async request({ prompt, purpose }) {
+      const data = JSON.parse(prompt.split('\n').at(-1))
+      if (purpose === 'choose public search terms') {
+        if (Object.keys(data).join() !== 'message') throw Error('Private data reached topic selection.')
+        return {
+          topic:
+            ['rsi safety act of 2026', 'estuary migration atlas', 'estuary bird counts'].find((t) =>
+              data.message.includes(t),
+            ) || '',
+          readLinks: false,
+        }
+      }
       log.steps.push(data)
+      const { user, evidence, steps } = data
+      if (user.includes('rsi safety act') || user.includes('migration atlas')) {
+        if (evidence.length) return { action: 'answer', answer: 'Here’s the link.', citations: [1] }
+        if (data.actions.includes('web')) return { action: 'web' }
+        if (!steps.length) return { action: 'refine', question: title }
+        return { action: 'links', matches: [data.catalogue.findIndex((item) => item.title === title)] }
+      }
+      if (
+        user === "What's its link?" ||
+        user === 'What’s the link for the second paper?' ||
+        user === 'What month did the survey cover?' ||
+        user === 'Save the second one'
+      ) {
+        if (!steps.length) return { action: 'selection' }
+        if (user.startsWith('Save')) return { action: 'add', citations: [1] }
+        return {
+          action: 'answer',
+          answer: user.startsWith('What month')
+            ? 'The public survey covered April [1].'
+            : 'Here’s the link.',
+          citations: [1],
+        }
+      }
+      if (user === 'What’s the link for this paper?') {
+        if (!steps.length) return { action: 'selection' }
+        return { action: 'propose', question: data.catalogue[data.selected].title }
+      }
       if (data.user === 'Compare this paper with recent research')
         return { action: 'propose', question: 'estuary migration studies' }
-      if (data.user === 'What month did the survey cover?')
-        return { action: 'answer', answer: 'The public survey covered April [1].', citations: [1] }
-      if (!data.steps.length)
-        return { action: 'read', matches: [data.catalogue.findIndex((it) => it.title === survey)] }
-      if (data.steps.length === 1) return { action: 'web', question: 'estuary bird counts' }
+      if (!data.steps.length) return { action: 'read', question: 'How many birds?' }
+      if (data.steps.length === 1)
+        return { action: 'web', question: 'never use this private question for the search' }
       if (data.evidence[0]?.text.includes('72') && data.evidence[1]?.text.includes('120'))
         return {
           action: 'answer',
@@ -195,7 +230,7 @@ try {
   await send('What’s the link for this paper?')
   const draftTitle = button('Use “' + survey + '” in a draft')
   await draftTitle.click()
-  assert.equal(await bar.inputValue(), 'What’s the link for ' + survey + '?')
+  assert.ok((await bar.inputValue()).endsWith('Search the web for ' + survey))
   assert.deepEqual((await log()).searches, ['rsi safety act of 2026'])
   await button('New chat').click()
   await send('Compare this paper with recent research on estuary bird counts')
@@ -204,7 +239,9 @@ try {
   assert.equal(await local.inputValue(), 'Spring migration')
   assert.equal(await rows.count(), 1)
   assert.equal(await answer.locator('.source-url').innerText(), online)
-  assert.equal((await log()).steps[0].catalogue.length, 1)
+  const steps = (await log()).steps
+  assert.equal(steps[0].catalogue.length, 0)
+  assert.ok(steps.at(-1).catalogue.every((r) => r.title === survey))
   await shot('comparison')
   await answer.locator('.source summary').click()
   await answer.getByText(/the survey team counted/).waitFor()
@@ -218,6 +255,7 @@ try {
   await button('Cancel').click()
   assert.equal((await readdir(library)).filter((name) => name.startsWith('Study')).length, 6)
   await send('Save the second one')
+  await button('Review', turns.last()).click()
   await button('Save reference').waitFor()
   assert.equal(await page.locator('input[name=title]').inputValue(), publicTitle)
   await button('Cancel').click()

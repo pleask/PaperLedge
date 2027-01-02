@@ -75,13 +75,6 @@ test('full-library activity search distinguishes contributors and publication au
       author: 'Dana',
     })),
   )
-  const calls = []
-  const agent = {
-    request: async (p) => {
-      calls.push(p)
-      throw Error('Unexpected call')
-    },
-  }
   for (const text of [
     'please find all the papers that Dana has commented on',
     'find articles @Dana left comments on',
@@ -94,7 +87,7 @@ test('full-library activity search distinguishes contributors and publication au
     'show me papers that were commented on by Dana',
     'how many papers has Dana commented on?',
   ]) {
-    const r = await run(lib, text, {}, agent)
+    const r = await run(lib, text)
     assert.deepEqual(r.ids, [byTitle('Zebra'), byTitle('Beta')], text)
     assert.equal(r.message, 'Found 3 comments by Dana on 2 references.')
     assert.equal(r.scopeSize, 143)
@@ -104,7 +97,6 @@ test('full-library activity search distinguishes contributors and publication au
     assert.equal(r.counts[byTitle('Zebra')], 2)
     assert.doesNotMatch(JSON.stringify(r), /Private|Marked passage|Deleted|Detached/)
   }
-  assert.equal(calls.length, 0)
   assert.equal(
     (await run(lib, 'show papers with annotations by @dana')).message,
     'Found 5 annotations by dana on 2 references.',
@@ -262,6 +254,7 @@ test('ambiguous search sends only the user request to a signed-in planner, then 
   let called = []
   const a = {
     request: async ({ prompt }) => {
+      if (prompt.startsWith('You are PaperLedge')) return { action: 'activity' }
       called.push(prompt)
       return { type: 'comment', by: 'Alex', without: false, topic: 'robots' }
     },
@@ -308,6 +301,7 @@ test('a rejected contributor filter cannot turn into a public or ordinary catalo
   let calls = 0
   const agent = {
     request: async ({ prompt }) => {
+      if (prompt.startsWith('You are PaperLedge')) return { action: 'activity' }
       calls++
       assert.doesNotMatch(prompt, /Do not share|Private|Sam/)
       return { type: 'comment', by: 'Alex', without: false, topic: '' }

@@ -26,7 +26,17 @@ function startFixture(load, title, url) {
   }
   load('./terra-session.cjs').createReader = () => ({
     close() {},
-    request: async () => ({ action: 'search', matches: [] }),
+    request: async ({ prompt, purpose }) => {
+      const data = JSON.parse(prompt.split('\n').at(-1))
+      if (purpose === 'choose public search terms')
+        return { topic: data.message.replace(/^Add /, ''), readLinks: data.message === url }
+      if (data.user.startsWith('Add ') || data.user === url) {
+        if (!data.steps.length) return { action: data.user === url ? 'visit' : 'web' }
+        return { action: 'add', citations: [1] }
+      }
+      if (data.user.startsWith(url)) return { action: 'open' }
+      return { action: 'search', question: title }
+    },
   })
   load('./account.cjs').createAccount = ({ publish }) => {
     const set = (status) => {
@@ -78,7 +88,7 @@ try {
       globalThis.requested = []
       process.getBuiltinModule('node:dns').promises.lookup = async (host) => {
         if (!hosts.includes(host)) throw Error('Unexpected host: ' + host)
-        return { family: 4, address: '93.184.216.34' }
+        return [{ family: 4, address: '93.184.216.34' }]
       }
       process.getBuiltinModule('node:https').get = (target, _options, respond) => {
         const request = new EventEmitter()
@@ -196,8 +206,7 @@ try {
   assert.equal(copy.items[0].author, 'METR')
   assert.equal(copy.items[0].snapshots.length, 1)
   await clear()
-  // The simulated semantic agent deliberately returns no matches. A confident
-  // local result should survive both in that case and when signed out.
+  // The reader can request a local list. Signed-out searches stay local too.
   const before = await requests()
   const priorQueries = await webQueries()
   const searchLocal = async (query) => {

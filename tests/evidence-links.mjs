@@ -41,8 +41,18 @@ function startFixture(load, quotations) {
   load('./terra-session.cjs').createReader = () => ({
     close() {},
     async request({ schema, prompt }) {
-      if (schema.properties.action) return { action: 'ask', matches: [], question: '', tags: [] }
-      const { evidence } = JSON.parse(prompt.slice(prompt.indexOf('{')))
+      if (!schema.properties.action) throw Error('Expected the research loop')
+      const { evidence, steps, catalogue } = JSON.parse(prompt.slice(prompt.indexOf('{')))
+      if (!steps.length) {
+        if (catalogue.length) throw Error('Unrequested catalogue records')
+        return { action: 'refine', question: '' }
+      }
+      if (steps.length === 1)
+        return {
+          action: 'read',
+          matches: catalogue.map((record) => record.index),
+          question: 'accuracy unanswered questions errors reviewers scoring',
+        }
       const quotes = quotations.map((text) => {
         const found = evidence.find((entry) => entry.text.includes(text))
         if (!found || found.target || found.id) throw Error('Unexpected evidence for ' + text)
@@ -50,6 +60,7 @@ function startFixture(load, quotations) {
       })
       const [a, b, c, d, e] = quotes.map(({ number }) => '[' + number + ']')
       return {
+        action: 'answer',
         answer:
           'The first study excluded unanswered questions ' +
           a +

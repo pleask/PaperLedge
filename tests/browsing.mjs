@@ -11,7 +11,7 @@ page1.drawText('AI, THE MEASUREMENT OF RISK, AND', { x: 35, y: 650, size: 14 })
 page1.drawText('THE ANALYSIS OF UNCERTAINTY', { x: 35, y: 631, size: 14 })
 const data = await pdf.save()
 const original = 'AI,THEMEASUREMENT OFRISK,AND THEANALYSIS OFUNCERTAINTY'
-const corrected = 'AI, the Measurement of Risk, and the Analysis of Uncertainty'
+const corrected = 'AI, THE MEASUREMENT OF RISK, AND THE ANALYSIS OF UNCERTAINTY'
 const main = join(root, 'Policy', 'Power concentration', 'article')
 for (const [folder, title] of [
   ['Policy/Power concentration/article', original],
@@ -139,6 +139,9 @@ try {
     await bar.press('Enter')
   }
   await ask('Fix this reference')
+  await page.locator('.repair-review td').filter({ hasText: corrected }).first().waitFor()
+  assert.equal(await title.innerText(), original)
+  await click('Apply changes')
   await title.filter({ hasText: corrected }).waitFor()
   await click('Collapse chat')
   assert.equal(await title.innerText(), corrected)
@@ -151,8 +154,11 @@ try {
   await page.getByText('I couldn’t verify any corrections.').waitFor()
   await click('Collapse chat')
   assert.equal(await title.innerText(), original)
+  // Undo protects this title even when a later repair targets the same record.
   await ask('Please fix this title')
-  await title.filter({ hasText: corrected }).waitFor()
+  await page.getByText('I couldn’t verify any corrections.').last().waitFor()
+  assert.equal(await page.locator('.repair-review').count(), 0)
+  assert.equal(await title.innerText(), original)
   await click('Collapse chat')
   // The local filter stays inside the folder. Chat can still find a
   // contributor's references outside this folder.
@@ -163,7 +169,7 @@ try {
   assert.equal(await rows.count(), 0)
   await local.press('Escape')
   assert.equal(await bar.inputValue(), 'outside')
-  await title.filter({ hasText: corrected }).waitFor()
+  await title.filter({ hasText: original }).waitFor()
   assert.equal(await rows.count(), 1)
   await bar.fill('')
   await click('Collapse Policy')
@@ -180,6 +186,8 @@ try {
   await shot('narrow-folders')
   await page.keyboard.press('Escape')
   await page.getByRole('tooltip').waitFor({ state: 'hidden' })
+  await click('Add and chat options')
+  await page.getByLabel('Assistant scope').selectOption('library')
   await ask('please find all the papers that Alice has commented on')
   await page.getByText('Found 1 comment by Alice on 1 reference.', { exact: true }).waitFor()
   assert.equal(await rows.count(), 1)
@@ -197,7 +205,7 @@ try {
   assert.equal(await rows.count(), 5)
   assert.equal(errors.length, 0)
   console.log(
-    'Verified nested folders, local note preview, per-file app choice, automatic title recovery, undo, local filters and contributor follow-ups.',
+    'Verified nested folders, local note preview, per-file app choice, reviewed title recovery, undo, local filters and contributor follow-ups.',
   )
 } finally {
   await instance.close()
