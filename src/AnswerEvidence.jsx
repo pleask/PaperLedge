@@ -109,8 +109,9 @@ function Comparison({ citations, question, openButton, reference, error, close }
   )
 }
 
-export function AnswerEvidence({ state, result, question, view }) {
-  const { citations, answer } = result
+export function AnswerEvidence({ state, result, question, view, source }) {
+  const { citations = [], answer } = result
+  const all = [...citations, ...(result.sources || [])].sort((a, b) => a.number - b.number)
   const details = useRef(new Map())
   const errorLine = useRef()
   const [compare, setCompare] = useState(false)
@@ -212,44 +213,54 @@ export function AnswerEvidence({ state, result, question, view }) {
           )
         })}
       </p>
-      <div className="result-line evidence-actions">
-        <div className="muted">
-          Used {result.read} {result.read === 1 ? 'reference' : 'references'}
-          {result.scopeSize > result.considered
-            ? ' · Shortlisted ' + result.considered + ' of ' + result.scopeSize
-            : ''}
+      {(result.read !== undefined || citations.length > 1) && (
+        <div className="result-line evidence-actions">
+          <div className="muted">
+            {result.read !== undefined && (
+              <>
+                Used {result.read} {result.read === 1 ? 'reference' : 'references'}
+              </>
+            )}
+            {result.scopeSize > result.considered
+              ? ' · Shortlisted ' + result.considered + ' of ' + result.scopeSize
+              : ''}
+          </div>
+          {citations.length > 1 && (
+            <button className="text-button" onClick={() => toggle(true)}>
+              <Columns2 /> Compare passages
+            </button>
+          )}
         </div>
-        {citations.length > 1 && (
-          <button className="text-button" onClick={() => toggle(true)}>
-            <Columns2 /> Compare passages
-          </button>
-        )}
-      </div>
+      )}
       {!compare && failure}
-      {citations.map((c) => (
-        <div className="evidence-source" key={c.number}>
-          <details
-            className="source"
-            onToggle={({ currentTarget }) => {
-              if (!currentTarget.open) return
-              const focus = currentTarget.querySelector('mark') || currentTarget.querySelector('p')
-              focus?.scrollIntoView({ block: 'nearest', container: 'nearest' })
-            }}
-            ref={(el) => {
-              if (el) details.current.set(c.number, el)
-              else details.current.delete(c.number)
-            }}
-          >
-            <summary>
-              [{c.number}] {c.title}
-              {!canOpen(c) && ' · ' + location(c)}
-            </summary>
-            <Excerpt citation={c} />
-            {reference(c)}
-          </details>
-          {openButton(c)}
-        </div>
-      ))}
+      {all.map((c) =>
+        c.origin ? (
+          source(c)
+        ) : (
+          <div className="evidence-source" key={c.number}>
+            <details
+              className="source"
+              onToggle={({ currentTarget }) => {
+                if (!currentTarget.open) return
+                const focus = currentTarget.querySelector('mark') || currentTarget.querySelector('p')
+                focus?.scrollIntoView({ block: 'nearest', container: 'nearest' })
+              }}
+              ref={(el) => {
+                if (el) details.current.set(c.number, el)
+                else details.current.delete(c.number)
+              }}
+            >
+              <summary>
+                [{c.number}] {c.title}
+                {!canOpen(c) && ' · ' + location(c)}
+              </summary>
+              <Excerpt citation={c} />
+              {reference(c)}
+            </details>
+            {openButton(c)}
+          </div>
+        ),
+      )}
       {compare && (
         <Comparison
           {...{ citations, question, openButton, reference }}

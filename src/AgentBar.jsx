@@ -16,8 +16,8 @@ import {
   Square,
   X,
 } from 'lucide-react'
-import { Prompt } from './Prompt.jsx'
 import { AnswerEvidence } from './AnswerEvidence.jsx'
+import { AgentSource } from './AgentSource.jsx'
 import { api, Account, ModelPicker, Spin } from './forms.jsx'
 import { chosenNumber as chosenIndex, lookupPhrase } from '../desktop/search.cjs'
 
@@ -206,6 +206,7 @@ const AgentBar = forwardRef(function AgentBar(
     selected,
     items,
     filtered,
+    filtering,
     onZotero,
     onCheck,
     query,
@@ -230,6 +231,7 @@ const AgentBar = forwardRef(function AgentBar(
     [options, menu] = useState(false),
     [scope, setScope] = useState('auto'),
     [notes, include] = useState(false),
+    [web, allowWeb] = useState(() => localStorage.getItem('paperledge.web') !== 'off'),
     [saving, mark] = useState(false)
   const field = useRef(),
     thread = useRef(),
@@ -253,11 +255,6 @@ const AgentBar = forwardRef(function AgentBar(
     if (scope === 'item') return selected ? [selected] : []
     return all
   }, [scope, items, selected, all])
-  function choose(id) {
-    if (navigate(id) === false) return
-    setQ('')
-    expand(false)
-  }
   function compose(text, select = false) {
     menu(false)
     if (typeof text === 'string') setQ(text)
@@ -359,6 +356,7 @@ const AgentBar = forwardRef(function AgentBar(
   async function run(text, mode = 'auto', keepDraft = false) {
     const user = text.trim()
     if (!user) return
+    if (filtering) return notify('Wait for the library filter to finish.')
     if (running.current || saving) {
       notify('Finish the current request first.')
       return
@@ -384,15 +382,31 @@ const AgentBar = forwardRef(function AgentBar(
         return
       }
     }
-    if (mode === 'auto' && prev?.candidates?.length) {
-      const single = prev.candidates.length === 1
-      const n =
+    const offers = prev?.candidates || prev?.sources
+    if (mode === 'auto' && offers?.length) {
+      const single = offers.length === 1
+      const n = chosenIndex(user)
+      const paper =
         single && /^(?:(?:add|import|save)(?: it| this| that)?|yes)(?: please)?[.!]?$/i.test(user)
-          ? 0
-          : chosenIndex(user)
-      const paper = prev.candidates[n]
+          ? offers[0]
+          : prev.sources
+            ? offers.find((source) => source.number === n + 1)
+            : offers[n]
+      if (!paper && n >= 0 && prev.sources) {
+        const citation = prev.citations.find((c) => c.number === n + 1)
+        if (!citation) return notify('Choose a number from the last answer.')
+        view(citation.id, false)
+        addTurn(user, { kind: 'open', ids: [citation.id] })
+        return
+      }
       if (paper) {
-        const existing = existingRecord(paper)
+        const existing = (paper.existing && byId.get(paper.existing)) || existingRecord(paper)
+        if (!existing && paper.origin === 'Library')
+          return notify('This reference is no longer available.')
+        if (prev.sources && !existing && /^(?:add|save|import|yes)\b/i.test(user)) {
+          review(paper)
+          return
+        }
         if (existing) {
           view(existing.id, false)
           addTurn(user, { kind: 'open', ids: [existing.id] })
@@ -411,6 +425,7 @@ const AgentBar = forwardRef(function AgentBar(
     }
     if (
       mode === 'auto' &&
+      web &&
       prev?.kind === 'search' &&
       prev.webQuery &&
       /^(?:look (?:it |this )?up online|search online|search the web|find it online|add (?:it|that|this))$/i.test(
@@ -459,10 +474,16 @@ const AgentBar = forwardRef(function AgentBar(
     // A public lookup never needs the user's library selection or chat history.
     const payload =
       mode === 'web'
-        ? { text: user, mode }
+        ? { text: user, mode, web }
         : {
             text: user,
             mode,
+            chat: true,
+            web,
+            sources: (prev?.sources || []).map((s) => s.previewTicket).filter(Boolean),
+            previousCitations: [...(prev?.citations || []), ...(prev?.sources || [])]
+              .map((c) => ({ number: c.number, id: c.id || c.existing }))
+              .filter((c) => c.id && allowed.has(c.id)),
             notes,
             scope: effective,
             autoSearch: scope === 'auto' && !inResults,
@@ -489,6 +510,9 @@ const AgentBar = forwardRef(function AgentBar(
       // Only the original user input can supply a public search phrase. The
       // library and agent can return display labels that should stay private.
       if (
+        !connected &&
+        web &&
+        !user.startsWith('/') &&
         ['search', 'suggest', 'connect'].includes(result.kind) &&
         !result.activity &&
         !result.confident
@@ -496,7 +520,8 @@ const AgentBar = forwardRef(function AgentBar(
         result.webQuery = lookupPhrase(user)
       if (result.empty) result.emptyLibrary = !all.length
       if (result.webSignIn) result.retryMode = mode
-      if (result.kind === 'search' && !result.empty) apply(result, user, query)
+      if (result.kind === 'search' && !result.empty && (!connected || isFind || result.activity))
+        apply(result, user, query)
       if (result.kind === 'open') view(result.ids[0], false, /^(?:\/?open)\b/i.test(user))
       if (result.kind === 'manual') {
         review({})
@@ -516,7 +541,6 @@ const AgentBar = forwardRef(function AgentBar(
     compose,
     fixMetadata,
     find: (text) => compose(text, true),
-    web: (text) => run(text, 'web', true),
     focus: () => compose(),
   }))
   function existingRecord(p) {
@@ -565,7 +589,9 @@ const AgentBar = forwardRef(function AgentBar(
       .map((id) => byId.get(id))
       .filter(Boolean)
     const tagItem = records[0]
-    const webButton = r.webQuery && (
+    const titleOffer = web && byId.get(r.offerTitle)
+    const suggested = web && (titleOffer?.title || r.offerTopic)
+    const webButton = web && r.webQuery && (
       <button
         className="text-button"
         disabled={!!busy || saving}
@@ -637,14 +663,45 @@ const AgentBar = forwardRef(function AgentBar(
                 )}
               </>
             ) : r.kind === 'answer' ? (
-              <AnswerEvidence
-                state={state}
-                result={r}
-                question={prompt}
-                view={(id, inNotes) => {
-                  if (navigate(id, false, inNotes) !== false) expand(false)
-                }}
-              />
+              <>
+                <AnswerEvidence
+                  state={state}
+                  result={r}
+                  question={prompt}
+                  view={(id, inNotes) => {
+                    if (navigate(id, false, inNotes) !== false) expand(false)
+                  }}
+                  source={(c) => (
+                    <AgentSource
+                      key={c.number}
+                      source={c}
+                      known={byId.get(c.existing) || existingRecord(c)}
+                      view={view}
+                      review={review}
+                      notify={notify}
+                    />
+                  )}
+                />
+                {suggested && (
+                  <button
+                    className="text-button title-offer"
+                    title="Put the search terms in the message box to check before sending"
+                    disabled={!!q.trim() || !!busy}
+                    onClick={() =>
+                      compose(
+                        titleOffer
+                          ? 'What’s the link for ' + suggested + '?'
+                          : user +
+                              (/[.?!]$/.test(user) ? '' : '.') +
+                              '\nSearch the web for ' +
+                              suggested,
+                      )
+                    }
+                  >
+                    <PenLine /> Use “{suggested}” in a draft
+                  </button>
+                )}
+              </>
             ) : r.kind === 'search' ? (
               <>
                 <div className="result-line">
@@ -757,7 +814,8 @@ const AgentBar = forwardRef(function AgentBar(
                 {w}
               </p>
             ))}
-            {r.webSignIn &&
+            {web &&
+              r.webSignIn &&
               generation === model.generation &&
               (connected ? (
                 <button
@@ -786,7 +844,7 @@ const AgentBar = forwardRef(function AgentBar(
   }
   const label =
     scope === 'auto' && filtered
-      ? 'Auto'
+      ? 'Results (' + items.length + ')'
       : scope === 'item'
         ? 'This paper'
         : scope === 'results'
@@ -839,9 +897,9 @@ const AgentBar = forwardRef(function AgentBar(
         {options && (
           <div className="agent-options">
             <div className="quick">
-              <button onClick={() => compose('Add ')}>
+              <button disabled={!web} onClick={() => compose('Add ')}>
                 <Globe />
-                Find a paper online
+                Add by title or link
               </button>
               <button onClick={attach} disabled={!!busy || saving}>
                 <Paperclip />
@@ -876,7 +934,7 @@ const AgentBar = forwardRef(function AgentBar(
                 </div>
                 {scope === 'auto' && (
                   <p className="hint">
-                    Questions use the current results. New searches look across the library.
+                    Questions use the current results. Ask to find papers to search the whole library.
                   </p>
                 )}
                 <label className="check">
@@ -885,6 +943,18 @@ const AgentBar = forwardRef(function AgentBar(
                 </label>
               </>
             )}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={web}
+                disabled={!!busy}
+                onChange={(e) => {
+                  allowWeb(e.target.checked)
+                  localStorage.setItem('paperledge.web', e.target.checked ? 'on' : 'off')
+                }}
+              />
+              Allow web research
+            </label>
             <p className="hint">
               {profile && profile.search === 'none'
                 ? 'Online searches use public catalogues only.'
@@ -938,29 +1008,43 @@ const AgentBar = forwardRef(function AgentBar(
           >
             {options ? <X /> : <Plus />}
           </button>
-          <Prompt
-            field={field}
+          <textarea
+            ref={field}
+            rows={1}
+            maxLength={2000}
+            aria-label="Message PaperLedge"
+            placeholder={web ? 'Ask about your papers or the web…' : 'Ask about your papers…'}
             value={q}
-            onChange={setQ}
+            onChange={(e) => setQ(e.target.value)}
             onFocus={() => menu(false)}
-            records={catalogue}
-            scope={scope}
-            onChoose={choose}
-            onSend={() => run(q)}
-            onOnline={(text) => run(text, 'web')}
-            busy={!!busy || saving}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                run(q)
+              }
+            }}
           />
           {active && (
             <button
               className="scope-button"
               type="button"
               aria-expanded={options}
-              title="Choose what the agent can read"
+              title={
+                web
+                  ? 'Web research on · Choose what the assistant can read'
+                  : 'Web research off · Choose what the assistant can read'
+              }
               onClick={() => menu(!options)}
             >
               <ListFilter />
               {label}
               {notes ? ' + notes' : ''}
+              {web && (
+                <>
+                  {' '}
+                  {' + Web'} <Globe aria-hidden="true" />
+                </>
+              )}
             </button>
           )}
           <ModelPicker model={model} />
@@ -984,7 +1068,7 @@ const AgentBar = forwardRef(function AgentBar(
               className="primary send"
               aria-label="Send"
               title="Send to PaperLedge (Enter)"
-              disabled={!q.trim() || saving}
+              disabled={!q.trim() || saving || filtering}
             >
               {saving ? <Spin /> : <ArrowUp />}
             </button>

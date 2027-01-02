@@ -1,9 +1,11 @@
 'use strict'
 const { clean, tags } = require('./library.cjs')
-const { links, discover } = require('./discovery.cjs')
+const { links, discover, referenceList } = require('./discovery.cjs')
 const { rank, rankedMatches, chosenNumber, titleQuestion } = require('./search.cjs')
 const { activitySearch } = require('./activity.cjs')
 const { ask } = require('./research.cjs')
+const { linkTarget, answerLink } = require('./agent-sources.cjs')
+const { libraryAgent } = require('./library-agent.cjs')
 
 const string = { type: 'string' },
   strings = { type: 'array', items: string }
@@ -34,7 +36,6 @@ function parseInput(raw, mode = 'auto') {
   let kind =
     { find: 'search', add: 'add', ask: 'ask', open: 'open', tag: 'tag' }[shortcut?.[1].toLowerCase()] ||
     mode
-  const refs = links(input)
   // Keep editing requests out of the public catalogue lookup path.
   if (kind === 'auto') {
     const edit = input.replace(/^(?:hey )?(?:(?:could|can|would|will) you )?(?:please )?/i, '')
@@ -51,13 +52,10 @@ function parseInput(raw, mode = 'auto') {
     )
       throw Error('Open a library folder from the Library menu. No online lookup was made.')
   }
-  const direct =
-    refs.length &&
-    /^(?:https?:\/\/|doi:\s*|arxiv:\s*|10\.\d{4,9}\/|\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})/i.test(input)
   if (kind === 'auto') {
     const web = input.match(webPrefix) || input.match(webSuffix)
     if (web && !libraryOnly.test(input)) return { kind: 'web', input, target: web[1].trim() }
-    if (direct || addition.test(input)) kind = 'add'
+    if (referenceList(input) || addition.test(input)) kind = 'add'
     else if (/^open\b/i.test(input)) kind = 'open'
     else if (/^tag\b/i.test(input)) kind = 'tag'
     else if (finding.test(input)) kind = 'search'
@@ -76,7 +74,7 @@ const brief = (item) => ({
   title: clean(item.title, 280),
   authors: clean(item.author, 230),
   year: item.year,
-  tags: item.tags.slice(0, 12),
+  tags: (item.tags || []).slice(0, 12),
   abstract: clean(item.abstract, 380),
 })
 function conversation(history, notes) {
@@ -168,10 +166,30 @@ function tagPlan(input) {
   const m = input.match(/^(?:tag\s+)?(.+?)\s+(?:as|with)\s+(.+)$/i)
   return { tags: tags(m?.[2] || input.replace(/^tag\s+/i, '')), name: m?.[1] || '' }
 }
-async function command({ lib, request, agent, report, signal, extract, get, webRequest }) {
+async function command({
+  lib,
+  request,
+  agent,
+  report,
+  signal,
+  extract,
+  get,
+  webRequest,
+  priorSources = [],
+}) {
   const { kind, input, target } = parseInput(request.text, request.mode || 'auto')
   signal.throwIfAborted()
   const all = lib?.items || []
+  const natural =
+    (!request.mode || request.mode === 'auto') && !/^\/(?:ask|find|add|tag|open)\b/i.test(request.text)
+  const link = natural && !['note', 'tag', 'open'].includes(kind) ? linkTarget(input) : undefined
+  const conversational =
+    natural &&
+    !!agent &&
+    (request.chat === true || !!webRequest) &&
+    (kind === 'auto' ||
+      kind === 'search' ||
+      (kind === 'web' && request.chat === true && agent.webSearch !== false))
   if (
     kind === 'add' &&
     (!request.mode || request.mode === 'auto') &&
@@ -180,7 +198,9 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
     const saved = rankedMatches(all, target).find((r) => r.exact)
     if (saved) return { kind: 'open', ids: [saved.item.id] }
   }
-  if (kind === 'add' || kind === 'web') {
+  if (kind === 'web' && request.web === false)
+    throw Error('Web research is off. Enable it in chat options to search the web.')
+  if (!link && !conversational && (kind === 'add' || kind === 'web')) {
     if (
       /^(?:a |an |new |the )?(?:paper|publication|reference|article|entry|pdf|file)(?: manually)?[.!]?$/i.test(
         target,
@@ -188,6 +208,8 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
       !target
     )
       return { kind: 'manual' }
+    if (request.web === false || agent?.online === false)
+      throw Error('Web research is off. Enable it in chat options to look up a publication.')
     const plan = await planAddition(target, agent, report, signal, kind === 'web')
     return discover({
       ...plan,
@@ -195,12 +217,16 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
       report,
       signal,
       get,
-      signedIn: !!agent,
+      signedIn: !!agent && agent.webSearch !== false,
       allowWeb: agent?.webSearch !== false,
       webRequest,
     })
   }
-  if (!lib) return { kind: 'connect' }
+  if (!lib && !link && !conversational) {
+    if (request.chat && !agent && (kind === 'ask' || (kind === 'auto' && input.endsWith('?'))))
+      return { kind: 'login' }
+    return { kind: 'connect' }
+  }
   const includeNotes = request.notes === true
   const history = conversation(request.history, includeNotes)
   const allowed = new Set(Array.isArray(request.ids) ? request.ids : [])
@@ -210,6 +236,23 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
   const context = Array.isArray(request.previous) ? request.previous : []
   const scoped = new Map(scope.map((it) => [it.id, it]))
   const previous = context.map((id) => scoped.get(id)).filter(Boolean)
+  const task = {
+    kind,
+    lib,
+    request,
+    agent,
+    report,
+    signal,
+    extract,
+    get,
+    webRequest,
+    priorSources,
+    input,
+    selected,
+    previous,
+    history,
+  }
+  if (link) return answerLink({ ...task, scope, target: link })
   const nth = chosenNumber(input)
   if (nth >= 0 && previous[nth] && kind !== 'ask') return { kind: 'open', ids: [previous[nth].id] }
   const namedLookup = (kind === 'auto' || kind === 'search') && titleQuestion.test(target)
@@ -229,19 +272,21 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
   if (kind === 'tag' && selected && current.test(localQuery) && tagPlan(input).tags.length)
     return { kind: 'tag', ids: [selected.id], tags: tagPlan(input).tags }
   if (kind === 'open' && selected && current.test(input)) return { kind: 'open', ids: [selected.id] }
-  const activity = await activitySearch({
-    lib,
-    scope,
-    selected,
-    previous,
-    request,
-    kind,
-    input,
-    target,
-    agent,
-    report,
-    signal,
-  })
+  const activity =
+    lib &&
+    (await activitySearch({
+      lib,
+      scope,
+      selected,
+      previous,
+      request,
+      kind,
+      input,
+      target,
+      agent,
+      report,
+      signal,
+    }))
   if (activity) return activity
   // A bare title or author starts another library lookup in Automatic mode.
   // Explicit scopes, questions and references to previous results stay scoped.
@@ -256,6 +301,9 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
     )
   )
     scope = all
+  if (conversational) {
+    return libraryAgent({ ...task, scope, localQuery, brief, shortlist, isQuestion })
+  }
   const ranked = rankedMatches(scope, localQuery)
   const local = ranked.map((m) => m.item)
   const strong = ranked.filter((m) => m.confident).map((m) => m.item)
@@ -302,6 +350,7 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
   const list = agent
     ? await shortlist({ scope, agent, localQuery, history, selected, previous, report, signal })
     : scope
+  if (!agent && op === 'ask') return { kind: 'login' }
   if (!scope.length) return { kind: 'search', ids: [], empty: true, query: localQuery, confident: false }
   if (agent) {
     report('Matching your request against ' + list.length + ' references…')

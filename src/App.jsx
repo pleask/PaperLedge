@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDownWideNarrow,
-  ArrowRight,
   BookOpen,
   BookMarked,
   Check,
@@ -39,6 +38,7 @@ import { Record, Notes } from './panels.jsx'
 import { Folders } from './Folders.jsx'
 import { NoteBadge } from './NoteBadge.jsx'
 import { tree, matchesFolder } from '../desktop/folders.cjs'
+import { useLibrarySearch } from './useLibrarySearch.js'
 import AgentBar from './AgentBar.jsx'
 import { ZoteroDialog } from './ZoteroDialog.jsx'
 import { LibraryCheck } from './LibraryCheck.jsx'
@@ -66,6 +66,7 @@ function ActivityCount({ result, id }) {
 function App() {
   const [s, set] = useState(null),
     [sel, select] = useState(''),
+    [local, setLocal] = useState(''),
     [result, setResult] = useState(null),
     [cat, setCat] = useState(0),
     [tag, setTag] = useState(''),
@@ -83,6 +84,7 @@ function App() {
     [rev, bump] = useState(0),
     [draftNote, setDraftNote] = useState(null)
   const timer = useRef(),
+    searchBox = useRef(),
     assistant = useRef(),
     actions = useRef(),
     backlog = useRef([]),
@@ -91,6 +93,22 @@ function App() {
   const continuing = categories[cat][0] === readingCategory
   const query = result?.query || ''
   const matches = result?.ids
+  const viewKey = JSON.stringify([s?.active, cat, tag, folder, query, local])
+  function focusSearch() {
+    if (!searchBox.current) return assistant.current?.focus()
+    searchBox.current.focus()
+    searchBox.current.select()
+  }
+  function changeLocal(value) {
+    if (!guard()) return
+    if (dirty) {
+      setDirty(false)
+      setDraftNote(null)
+      tab('Details')
+    }
+    setLocal(value)
+    if (value.trim()) select('')
+  }
   function notify(text) {
     clearTimeout(timer.current)
     tell(text)
@@ -120,6 +138,7 @@ function App() {
     setResult(null)
   }
   function reset(id = '') {
+    setLocal('')
     select(id)
     tell('')
     setResult(null)
@@ -131,13 +150,14 @@ function App() {
     setDraftNote(null)
   }
   function applyResults(result, user, originalQuery) {
-    if (user !== undefined && query !== originalQuery) return
+    if (user !== undefined && viewKey !== originalQuery) return
     if (!guard()) return
     setTag('')
     setFolder('')
     setCat(0)
     setDirty(false)
     tab('Details')
+    setLocal('')
     setResult({ ...result, query: result.query || user || '' })
     select(result.ids[0] || '')
     order('recent')
@@ -200,6 +220,7 @@ function App() {
   }
   function filter(next, topic = '', path = '') {
     if (!guard()) return
+    setLocal('')
     select('')
     setCat(next)
     setTag(topic)
@@ -289,7 +310,7 @@ function App() {
     },
     shortcut: (key) => {
       if (modal || busy) return
-      if (key === 'search') assistant.current?.find()
+      if (key === 'search') focusSearch()
       if (key === 'add') assistant.current?.compose('Add ')
       if (key === 'manual') showEditor()
       if (key === 'refresh') refresh(true)
@@ -341,13 +362,15 @@ function App() {
       ),
     [all, cat, tag, folder, history],
   )
+  const visible = useMemo(() => {
+    if (!matches) return base
+    const index = new Map(base.map((i) => [i.id, i]))
+    return matches.map((id) => index.get(id)).filter(Boolean)
+  }, [base, matches])
+  const { items: localResults, pending } = useLibrarySearch(visible, local)
   const items = useMemo(() => {
-    let found
-    if (matches) {
-      const index = new Map(base.map((i) => [i.id, i]))
-      found = matches.map((id) => index.get(id)).filter(Boolean)
-    } else found = [...base]
-    if (matches && sort === 'recent') return found
+    if ((matches || local.trim()) && sort === 'recent') return localResults
+    const found = [...localResults]
     if (continuing && sort === 'recent')
       return found.sort((a, b) => history[b.id].time - history[a.id].time)
     return found.sort((a, b) =>
@@ -359,11 +382,15 @@ function App() {
             ? a.author.localeCompare(b.author)
             : (Date.parse(b.added) || b.modified) - (Date.parse(a.added) || a.modified),
     )
-  }, [base, matches, sort, continuing, history])
+  }, [localResults, matches, local, sort, continuing, history])
+  const listRef = useRef()
+  useEffect(() => {
+    if (!pending && listRef.current) listRef.current.scrollTop = 0
+  }, [local, pending])
   const it = items.find((i) => i.id === sel) || items[0]
   useEffect(() => {
-    if (it && it.id !== sel) select(it.id)
-  }, [it?.id, sel])
+    if (!pending && it && it.id !== sel) select(it.id)
+  }, [it?.id, sel, pending])
   if (!s)
     return (
       <div className="loading">
@@ -683,6 +710,55 @@ function App() {
                   </div>
                 )}
               </div>
+              <div className="library-search" role="search">
+                <Search aria-hidden="true" />
+                <input
+                  ref={searchBox}
+                  type="search"
+                  placeholder={
+                    matches
+                      ? 'Filter results'
+                      : tag || folder || cat
+                        ? 'Filter references'
+                        : 'Search library'
+                  }
+                  aria-label="Search library"
+                  title="Search the visible references by title, author, tag, year, DOI or keywords. This stays on your device."
+                  maxLength={500}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={local}
+                  onChange={(e) => changeLocal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return
+                    if (e.key === 'Escape') {
+                      e.preventDefault()
+                      if (local) changeLocal('')
+                      else e.currentTarget.blur()
+                    } else if (['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+                      e.preventDefault()
+                      if (pending || !items.length) return
+                      const next = e.key === 'ArrowUp' ? items.at(-1) : items[0]
+                      choose(next.id)
+                      document.getElementById(next.id)?.focus()
+                    }
+                  }}
+                />
+                {local ? (
+                  <button
+                    className="icon"
+                    aria-label="Clear library search"
+                    onClick={() => {
+                      changeLocal('')
+                      searchBox.current.focus()
+                    }}
+                  >
+                    <X />
+                  </button>
+                ) : (
+                  <kbd aria-hidden="true">{window.shelf.platform === 'darwin' ? '⌘F' : 'Ctrl+F'}</kbd>
+                )}
+              </div>
               <div className="line tools">
                 <button
                   title={
@@ -705,7 +781,7 @@ function App() {
                 <button
                   title="Export results as BibTeX"
                   className="secondary"
-                  disabled={!items.length}
+                  disabled={pending || !items.length}
                   onClick={() =>
                     perform(async () => {
                       if (
@@ -729,14 +805,16 @@ function App() {
                 <div className="list-head">
                   <div className="line between">
                     <h1>
-                      {query
+                      {query || local.trim()
                         ? 'Search results'
                         : folder
                           ? folder.split('/').at(-1)
                           : tag
                             ? '# ' + tag
                             : categories[cat][0]}{' '}
-                      <small>{items.length}</small>
+                      <small aria-live="polite" aria-busy={pending}>
+                        {pending ? '…' : items.length}
+                      </small>
                     </h1>
                     <div className="sort">
                       <ArrowDownWideNarrow />
@@ -748,7 +826,11 @@ function App() {
                         }}
                       >
                         <option value="recent">
-                          {query || matches ? 'Relevance' : continuing ? 'Last read' : 'Recent'}
+                          {query || matches || local.trim()
+                            ? 'Relevance'
+                            : continuing
+                              ? 'Last read'
+                              : 'Recent'}
                         </option>
                         <option value="title">Title</option>
                         <option value="author">Author</option>
@@ -768,6 +850,7 @@ function App() {
                 {items.length ? (
                   <div
                     className="rows"
+                    ref={listRef}
                     key={JSON.stringify([folder, tag, cat, query, s.active])}
                     onKeyDown={(e) => {
                       if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
@@ -858,15 +941,6 @@ function App() {
                           : 'Tell PaperLedge what to add below. You can also drop a PDF here or save a page from your browser.'}
                     </p>
                     <div className="line wrap">
-                      {result?.webQuery && (
-                        <button
-                          className="primary web-action"
-                          onClick={() => assistant.current?.web(result.webQuery)}
-                        >
-                          Search online
-                          <ArrowRight />
-                        </button>
-                      )}
                       {all.length ? (
                         <button className="secondary" onClick={() => filter(0)}>
                           Clear filters
@@ -956,10 +1030,11 @@ function App() {
           model={model}
           items={items}
           selected={it}
-          filtered={!!(query || tag || folder || cat || matches)}
+          filtered={!!(query || local.trim() || tag || folder || cat || matches)}
+          filtering={pending}
           update={update}
           notify={notify}
-          query={query}
+          query={viewKey}
           onZotero={importZotero}
           onCheck={checkLibrary}
           applied={() => tell('')}

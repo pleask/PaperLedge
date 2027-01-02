@@ -214,7 +214,7 @@ async function metadataProposal(
     )
   const id = catalogueId(item)
   // Reading a local title page does not grant permission to contact its publisher.
-  const online = agent?.online !== false
+  const online = request.web !== false && agent?.online !== false
   const label = agent?.label || 'ChatGPT'
   let pdf, page, archive, catalogue
   signal?.throwIfAborted()

@@ -95,15 +95,20 @@ Both desktop packages include the Chrome extension. Use **Chrome extension → S
 
 ## Search and ask questions
 
-Press **Ctrl+F** (**⌘F** on Mac) to search by title, author or tag. Click a suggestion to inspect a paper without filtering the list. Press **Enter** to send a request.
+Press **Ctrl+F** (**⌘F** on Mac) to filter the visible references by title, author, tag, year, identifier or keywords. This search stays on your computer. Press **Escape** to clear it.
 
-| Try this                                      | What happens                                                                                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `Find online light pollution and star counts` | Search for published studies. Check the source and preview a result before adding it.            |
-| `Add 2010.11929`                              | Look up an arXiv record and review the proposed reference. DOIs and public HTTPS links work too. |
-| `How did the authors choose their sample?`    | With a model connected, ask about a paper and open the passages behind the answer.               |
+Press **Ctrl+J** (**⌘J** on Mac) to ask PaperLedge a question. With ChatGPT connected, the assistant can search the library, read papers and check the web in one conversation. Open **+ → Allow web research** to turn public lookups off.
 
-Public catalogue searches work without signing in. Connect ChatGPT or [add an API or local model](docs/providers.md) to search by description, look further on the web or [ask questions about the papers](docs/guide.md#ask-about-the-contents).
+| Try this                                                         | What happens                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `What’s the link for Attention Is All You Need?`                 | Open or copy a matching source address in the answer.                          |
+| `Compare this paper with recent research on estuary bird counts` | Inspect the saved passages and public sources behind a comparison.             |
+| `Find all the papers Dana commented on`                          | See local results with a count for each reference.                             |
+| `Add 2010.11929`                                                 | Review an arXiv record before saving it. DOIs and public HTTPS links work too. |
+
+![A fictional survey compared with a public report in PaperLedge](docs/agent-research.png)
+
+You can filter your library, search by contributor and look up titles in public scholarly catalogues without signing in. See [search and questions](docs/guide.md#search-and-ask-questions) for examples and limits.
 
 ## Share a library
 
@@ -111,6 +116,6 @@ Put the library in a synced folder and [invite people through your storage provi
 
 ## Privacy
 
-Suggestions, PDF imports and Zotero imports run locally. Public searches can send the search terms to scholarly catalogues or web search. Your selected model can receive your question, relevant passages, reference details and recent conversation. Shared notes are excluded from answers unless you opt in. See [what leaves your computer](docs/guide.md#what-leaves-your-computer) for details.
+The top search box, PDF imports and Zotero imports run locally. When web research is on, chat can send terms from your request to public catalogues or web search. When you use ChatGPT, it can receive your question, relevant passages, reference details and recent conversation. Shared notes are excluded from answers unless you opt in. See [what leaves your computer](docs/guide.md#what-leaves-your-computer) for details.
 
 If you run into a problem, check the [troubleshooting guide](docs/guide.md#troubleshooting) or [open an issue](https://github.com/pleask/PaperLedge/issues). Use a made-up example in a public report so your papers, notes and account details stay private.
