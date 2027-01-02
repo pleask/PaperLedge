@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { CitingPapers } from './CitingPapers.jsx'
 import { ArrowUpRight, Bookmark, BookOpen, Pencil } from 'lucide-react'
 import { api, Modal } from './forms.jsx'
 
@@ -117,7 +118,7 @@ export function Reading({ state, it, session, perform, notify, navigate, show, r
           </p>
         )
       )}
-      {origin && (
+      {origin && (origin.sources.length > 0 || origin.via) && (
         <section>
           <div className="line between">
             <h3>Why I saved this</h3>
@@ -152,6 +153,7 @@ export function Reading({ state, it, session, perform, notify, navigate, show, r
           <p className="muted">Your reason, reading position and questions stay on this computer.</p>
         </section>
       )}
+      <CitingPapers {...{ state, it, perform, navigate }} />
     </div>
   )
 }
