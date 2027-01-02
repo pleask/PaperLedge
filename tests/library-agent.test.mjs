@@ -770,3 +770,14 @@ test('the reader can check a distant passage in a public source without releasin
   assert.equal(result.sources[0].url, url)
   assert.equal(result.answer, 'Le voyage dura 15 jours [1].')
 })
+
+test('a bulk request offers local title review only inside this filter without preloading the records', async () => {
+  const { result, calls } = await ask('Normalise les titres de cette collection.', {
+    request: { scope: 'results', ids: ['two'] },
+    plan: [{ action: 'tidy' }],
+  })
+  assert.deepEqual(result, { kind: 'reviewTitles', ids: ['two'] })
+  assert.equal(calls.steps.length, 1)
+  assert.doesNotMatch(JSON.stringify(calls.steps), /Safety Act/)
+  assert.deepEqual(calls.downloads, [])
+})

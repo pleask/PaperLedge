@@ -369,7 +369,7 @@ const AgentBar = forwardRef(function AgentBar(
     const { ticket } = correction
     try {
       const result = await request(
-        { mode: 'confirmFix', ticket },
+        { mode: 'confirmFix', ticket, ids: correction.batch ? correction.ids : undefined },
         'Apply corrections',
         'Updating reference…',
       )
@@ -928,22 +928,50 @@ const AgentBar = forwardRef(function AgentBar(
       }}
     >
       {correction && (
-        <Modal title="Review metadata" close={() => preview(null)} locked={!!busy} wide>
+        <Modal
+          title={correction.batch ? 'Review titles' : 'Review metadata'}
+          close={() => preview(null)}
+          locked={!!busy}
+          wide
+        >
           <div className="form repair-review">
-            <h3>{correction.title}</h3>
+            <h3>
+              {correction.batch
+                ? correction.ids.length + ' of ' + correction.changes.length + ' selected'
+                : correction.title}
+            </h3>
             <p className="hint">Checked against {correction.source}</p>
             <table>
               <thead>
                 <tr>
-                  <th>Field</th>
+                  <th>{correction.batch ? 'Apply' : 'Field'}</th>
                   <th>Saved</th>
                   <th>Proposed</th>
                 </tr>
               </thead>
               <tbody>
-                {correction.changes.map(({ field, before, after, evidence }) => (
-                  <tr key={field}>
-                    <th scope="row">{field}</th>
+                {correction.changes.map(({ id, field, before, after, evidence }) => (
+                  <tr key={id || field}>
+                    <th scope="row">
+                      {correction.batch ? (
+                        <input
+                          type="checkbox"
+                          checked={correction.ids.includes(id)}
+                          aria-label={'Correct ' + before}
+                          disabled={!!busy}
+                          onChange={(event) =>
+                            preview({
+                              ...correction,
+                              ids: event.target.checked
+                                ? [...correction.ids, id]
+                                : correction.ids.filter((i) => i !== id),
+                            })
+                          }
+                        />
+                      ) : (
+                        field
+                      )}
+                    </th>
                     <td>{before || '—'}</td>
                     <td>
                       {after || '—'}
@@ -962,7 +990,11 @@ const AgentBar = forwardRef(function AgentBar(
               <button onClick={() => preview(null)} disabled={!!busy}>
                 Cancel
               </button>
-              <button className="primary" onClick={confirmCorrection} disabled={!!busy}>
+              <button
+                className="primary"
+                onClick={confirmCorrection}
+                disabled={!!busy || !correction.ids.length}
+              >
                 Apply changes
               </button>
             </div>

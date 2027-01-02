@@ -107,41 +107,52 @@ async function proposal(
     }
   }
 }
-// A preview is an expiring capability for exactly one server-side proposal.
-// The renderer can only confirm the ticket. No model or IPC-supplied fields
-// can be written back, even if the record changes while the dialog is open.
+// Keep the proposals on the desktop. The renderer can only choose a subset
+// of the previewed records. Recheck all chosen revisions before writing.
 function repairReview() {
   let pending
+  function stage(lib, model, changes, batch, skipped = 0) {
+    const ticket = randomUUID()
+    const rows = changes.map(({ item, suggestion }) => ({
+      id: item.id,
+      revision: item.revision,
+      fields: { ...suggestion.fields },
+      source: suggestion.source,
+    }))
+    pending = { lib, model, ticket, rows, batch, until: Date.now() + 15 * 60 * 1000 }
+    const { item, suggestion } = changes[0]
+    const { fields, source, evidence = {} } = suggestion
+    return {
+      kind: 'repairPreview',
+      local: true,
+      batch,
+      ticket,
+      ids: rows.map((row) => row.id),
+      title: batch ? 'Review title corrections' : item.title,
+      source: batch
+        ? 'local records and attached files.' +
+          (skipped ? ' Skipped ' + skipped + ' unreadable or changed records.' : '')
+        : source,
+      changes: batch
+        ? changes.map(({ item, suggestion }) => ({
+            id: item.id,
+            field: 'title',
+            before: item.title,
+            after: suggestion.fields.title,
+            evidence: suggestion.source,
+          }))
+        : Object.keys(fields).map((field) => ({
+            field,
+            before: item[field] || '',
+            after: fields[field],
+            evidence: evidence[field],
+          })),
+    }
+  }
   return {
-    stage(lib, model, item, { fields, source, evidence = {} }) {
-      const ticket = randomUUID()
-      const { id, revision, title } = item
-      pending = {
-        lib,
-        model,
-        id,
-        revision,
-        ticket,
-        source,
-        fields: { ...fields },
-        until: Date.now() + 15 * 60 * 1000,
-      }
-      return {
-        kind: 'repairPreview',
-        local: true,
-        ids: [id],
-        title,
-        ticket,
-        source,
-        changes: Object.keys(fields).map((field) => ({
-          field,
-          before: item[field] || '',
-          after: fields[field],
-          evidence: evidence[field],
-        })),
-      }
-    },
-    async confirm(lib, model, ticket) {
+    stage: (lib, model, item, suggestion) => stage(lib, model, [{ item, suggestion }], false),
+    stageBatch: (lib, model, changes, skipped) => stage(lib, model, changes, true, skipped),
+    async confirm(lib, model, ticket, selection, signal) {
       const proposal = pending
       pending = undefined
       if (
@@ -150,19 +161,43 @@ function repairReview() {
         Date.now() > proposal.until ||
         proposal.lib !== lib ||
         proposal.model !== model ||
-        !lib ||
-        lib.get(proposal.id)?.revision !== proposal.revision
+        !lib
       )
         throw Error('This review expired or the reference changed. Run Fix again.')
-      const { id, revision, fields, source } = proposal
-      const changed = await lib.repair(id, revision, fields, source, { metadata: true })
+      const chosen = proposal.batch && new Set(Array.isArray(selection) ? selection : [])
+      const rows = proposal.rows.filter((r) => !chosen || chosen.has(r.id))
+      if (
+        !rows.length ||
+        (chosen && rows.length !== chosen.size) ||
+        rows.some((r) => lib.get(r.id)?.revision !== r.revision)
+      )
+        throw Error('The review or reference changed. Run Fix again.')
+      const ids = []
+      let failed = 0
+      for (const { id, revision, fields, source } of rows) {
+        if (signal?.aborted && ids.length) break
+        signal?.throwIfAborted()
+        try {
+          if (await lib.repair(id, revision, fields, source, { metadata: !proposal.batch })) ids.push(id)
+        } catch (error) {
+          if (!proposal.batch) throw error
+          failed++
+        }
+      }
+      const message =
+        ids.length === 1
+          ? 'Updated the reference. You can undo this in Details.'
+          : ids.length
+            ? 'Updated ' + ids.length + ' references. You can undo each change in Details.'
+            : 'No changes to the references.'
       return {
         kind: 'repair',
         local: true,
-        ids: changed ? [id] : [],
-        message: changed
-          ? 'Updated the reference. You can undo this in Details.'
-          : 'No changes to this reference.',
+        ids,
+        message:
+          (signal?.aborted ? 'Stopped. ' : '') +
+          message +
+          (failed ? ' Skipped ' + failed + ' changed or unreadable records.' : ''),
       }
     },
     clear() {
@@ -170,14 +205,28 @@ function repairReview() {
     },
   }
 }
-async function repairReferences({ lib, request, agent, report = () => {}, signal, get, review }) {
-  const intent = repairIntent(request.text, request.mode)
+async function repairReferences({
+  lib,
+  request,
+  agent,
+  report = () => {},
+  signal,
+  get,
+  review,
+  reviewBatch,
+  batchIds,
+}) {
+  // A connected reader can request a preview, never a write.
+  if (batchIds && !reviewBatch) throw Error('Review title corrections before applying them.')
+  const intent = batchIds ? { many: true, full: false } : repairIntent(request.text, request.mode)
   if (!intent) throw Error('Specify which reference to correct.')
   const allowed = new Set(request.ids || [])
-  const list =
-    request.scope === 'item' || request.scope === 'results'
-      ? lib.items.filter((i) => allowed.has(i.id))
-      : lib.items
+  const batch = batchIds && new Set(batchIds)
+  const list = lib.items.filter(
+    (i) =>
+      (!batch || batch.has(i.id)) &&
+      (!(request.scope === 'item' || request.scope === 'results') || allowed.has(i.id)),
+  )
   const wand = request.fixMetadata === true
   if (
     wand &&
@@ -203,7 +252,8 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
   const candidates = intent.many
     ? list.filter((i) => !i.repaired && !i.manualTitle && suspect(i.title, i.url))
     : [selected]
-  const ids = []
+  const ids = [],
+    changes = []
   let errors = 0,
     issue = ''
   for (const [index, item] of candidates.entries()) {
@@ -230,6 +280,10 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
       if (!suggestion) continue
       signal?.throwIfAborted()
       if (review && !intent.many) return review(item, suggestion)
+      if (reviewBatch && intent.many) {
+        changes.push({ item, suggestion })
+        continue
+      }
       if (
         await lib.repair(item.id, item.revision, suggestion.fields, suggestion.source, {
           metadata: intent.full,
@@ -243,6 +297,7 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
       errors++
     }
   }
+  if (changes.length) return reviewBatch(changes, errors)
   const message =
     ids.length === 1
       ? 'Updated “' + lib.get(ids[0]).title + '”.'

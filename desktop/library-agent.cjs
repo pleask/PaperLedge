@@ -37,7 +37,7 @@ const instructions = [
   'inspect searches inside already downloaded public evidence without any network call. Supply its evidence number in citations and different wording in question. Repeat to see further matches. Use this when the first excerpt does not contain the answer.',
   'Use the best sources for this task. A saved link can answer an address request. For a public or current source verify it online when permitted. For a link, return an answer citing the relevant address, even when local references match. Use prior numbered results only for follow-ups. A title alone does not establish a finding.',
   'answer returns plain text. Cite factual claims with [number] and matching citations from evidence. For local evidence, include a short exact, unique supporting quotation per passage in quotes using its evidence number and text. Otherwise use []. The app supplies links. Explain gaps, distinguish saved from online evidence and ask for clarification when needed. For a general question you can answer without searching the library.',
-  'For an explicit request only, tag proposes tags, note drafts text in question and fix offers a metadata review. Use one match. add offers verified public evidence by citation number for import. attach, entry, check and zotero offer buttons to attach a local file, enter a reference manually, check library integrity or import a Zotero library. None writes data.',
+  'For an explicit request only, tag proposes tags, note drafts text in question and fix offers a metadata review. Use one match for these actions. For multiple references, tidy proposes local title cleanup for the supplied matches, or the current scope when matches is empty. Do not fetch all records just to tidy the current scope. add offers verified public evidence by citation number for import. attach, entry, check and zotero offer buttons to attach a local file, enter a reference manually, check library integrity or import a Zotero library. None writes data.',
 ].join(' ')
 
 function indices(value, catalogue) {
@@ -180,7 +180,18 @@ async function libraryAgent(task) {
       if (research.allowed) actions.push('propose')
       if (blocks.some((b) => b.source && b.source.origin !== 'Library')) actions.push('add')
       if (scope.length) {
-        actions.push('refine', 'read', 'links', 'activity', 'search', 'open', 'tag', 'note', 'fix')
+        actions.push(
+          'refine',
+          'read',
+          'links',
+          'activity',
+          'search',
+          'open',
+          'tag',
+          'note',
+          'fix',
+          'tidy',
+        )
         if (fullText) actions.push('passages')
       }
     }
@@ -249,6 +260,9 @@ async function libraryAgent(task) {
       }
     if (['attach', 'entry', 'zotero', 'check'].includes(action))
       return { kind: 'offer', operation: action, local: true }
+    if (action === 'tidy' || (action === 'fix' && matched.length > 1)) {
+      return { kind: 'reviewTitles', ids: (matched.length ? matched : scope).map((it) => it.id) }
+    }
     if (action === 'inspect') {
       // Re-read public bytes in memory. Private search terms, even ones
       // drawn from notes, can never become a public query here.

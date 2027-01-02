@@ -2026,6 +2026,11 @@ dialog > .providers > * {
 .repair-review td:last-child {
   background: var(--tint);
 }
+.repair-review summary {
+  display: list-item;
+  margin-top: 5px;
+  color: var(--elvet-accent);
+}
 .repair-review .line {
   justify-content: flex-end;
 }

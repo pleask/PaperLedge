@@ -5,7 +5,13 @@ import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
 import { paths, matchesFolder, tree } from '../desktop/folders.cjs'
 import { paperTitle, suspect, prominentHeading } from '../desktop/titles.cjs'
 import { Library, bib } from '../desktop/library.cjs'
-import { proposal, repairIntent, repairReferences, prepareCandidates } from '../desktop/repair.cjs'
+import {
+  repairReview,
+  proposal,
+  repairIntent,
+  repairReferences,
+  prepareCandidates,
+} from '../desktop/repair.cjs'
 const original = 'AI,THEMEASUREMENT OFRISK,AND THEANALYSIS OFUNCERTAINTY'
 const printed = 'Preprint\nAI, THE MEASUREMENT OF RISK, AND\nTHE ANALYSIS OF UNCERTAINTY\nA. Person'
 const supplied = 'AI, THE MEASUREMENT OF RISK, AND THE ANALYSIS OF UNCERTAINTY'
@@ -298,4 +304,39 @@ test('an empty filtered library never falls back to editing the entire library',
   })
   assert.deepEqual(outcome.ids, [])
   assert.equal(lib.items[0].title, 'HIGH QUALITY PAPERS')
+})
+
+test('batch title review is scoped, local, revision checked and applies only selected original proposals', async (t) => {
+  const lib = await setup(t)
+  for (const name of ['One', 'Two', 'Three'])
+    await entry(lib, name, 'title: "' + original + '"\nfiles: [paper.pdf]\nref: ' + name + '\n')
+  await lib.load()
+  const queue = repairReview()
+  const [one, two, three] = lib.items
+  const offer = () =>
+    repairReferences({
+      lib,
+      request: { text: 'Can you sort the names out?', scope: 'results', ids: [one.id, two.id] },
+      agent: { request: assert.fail },
+      get: assert.fail,
+      batchIds: [one.id, two.id, three.id],
+      reviewBatch: (changes, skipped) => queue.stageBatch(lib, 'reader', changes, skipped),
+    })
+  const a = await offer()
+  assert.equal(a.batch, true)
+  assert.deepEqual(a.ids, [one.id, two.id])
+  assert.equal(lib.get(one.id).title, original)
+  await assert.rejects(queue.confirm(lib, 'reader', a.ticket, [three.id]), /changed/)
+  await assert.rejects(queue.confirm(lib, 'reader', (await offer()).ticket, []), /changed/)
+  const b = await offer()
+  b.changes[0].after = 'Invented'
+  assert.deepEqual((await queue.confirm(lib, 'reader', b.ticket, [one.id])).ids, [one.id])
+  assert.equal(lib.get(one.id).title, supplied)
+  assert.equal(lib.get(two.id).title, original)
+  assert.equal(lib.get(three.id).title, original)
+  const c = await offer()
+  assert.deepEqual(c.ids, [two.id])
+  await lib.update(two.id, two.revision, { title: 'Manual wording' })
+  await assert.rejects(queue.confirm(lib, 'reader', c.ticket, [two.id]), /changed/)
+  assert.equal(lib.get(two.id).title, 'Manual wording')
 })

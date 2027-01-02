@@ -844,26 +844,38 @@ handler('command', async (key, request, expectedModel) => {
       return await serial(async () => {
         if (!here || here !== library) throw Error('The library changed.')
         current.signal.throwIfAborted()
-        const result = await repairQueue.confirm(here, model, request.ticket)
+        const result = await repairQueue.confirm(
+          here,
+          model,
+          request.ticket,
+          request.ids,
+          current.signal,
+        )
         return { ...result, state: state() }
       })
     }
+    const stageRepairs = async (batchIds) =>
+      serial(async () => {
+        if (!here || library !== here) throw Error('The library changed.')
+        current.signal.throwIfAborted()
+        const result = await repairReferences({
+          ...task,
+          batchIds,
+          review: (item, fields) => repairQueue.stage(here, model, item, fields),
+          reviewBatch: (changes, skipped) => repairQueue.stageBatch(here, model, changes, skipped),
+        })
+        if (result.kind === 'repairPreview') return result
+        return { ...result, state: state() }
+      })
     if (
       here &&
       (request.fixMetadata === true || !task.agent || /^\//.test(request.text.trim())) &&
       repairIntent(request.text, request.mode)
     ) {
-      return await serial(async () => {
-        if (library !== here) throw Error('The library changed.')
-        const result = await repairReferences({
-          ...task,
-          review: (item, fields) => repairQueue.stage(here, model, item, fields),
-        })
-        if (result.kind === 'repairPreview') return result
-        return { ...result, state: state() }
-      })
+      return await stageRepairs()
     }
     const reply = await command(task)
+    if (reply.kind === 'reviewTitles') return await stageRepairs(reply.ids)
     if (reply.kind === 'add') await prepareCandidates(reply.candidates, task)
     current.signal.throwIfAborted()
     if (library !== here) throw Error('The library changed.')
