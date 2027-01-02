@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, access } from 'node:fs/promises'
+import { hash } from '../desktop/library.cjs'
 import { metadataProposal } from '../desktop/metadata.cjs'
 import { repairReferences } from '../desktop/repair.cjs'
 
@@ -115,6 +116,127 @@ test('an unlabelled byline requires a real agent match, and the model cannot inv
     ),
     undefined,
   )
+})
+const doi = '10.1234/fieldwork'
+const journal = 'Journal of Field Studies'
+const author = 'Anne Taylor and Ko Garcia and Pat Hill'
+const catalogue =
+  (changes = {}) =>
+  async () => ({
+    data: Buffer.from(
+      JSON.stringify({
+        message: {
+          DOI: doi,
+          title: [title],
+          author: author.split(' and ').map((name) => ({ name })),
+          published: { 'date-parts': [[2024]] },
+          'container-title': [journal],
+          abstract: 'PRIVATE ABSTRACT',
+          ...changes,
+        },
+      }),
+    ),
+  })
+test('Fix asks the agent to identify an unfamiliar download and accept or reject a full DOI record', async () => {
+  const saved = { ...item, title: 'export_19C11.r2', doi, pdfs: [], url: url + '?secret=token' }
+  const calls = []
+  const fix = (answer, record = saved) =>
+    metadataProposal({}, record, {
+      request,
+      get: catalogue(),
+      agent: {
+        request: async (options) => {
+          calls.push(options)
+          return { title, placeholderTitle: true, useRecord: true, ...answer }
+        },
+      },
+    })
+  const result = await fix()
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].prompt, /export_19C11.r2/)
+  assert.match(calls[0].prompt, /Journal of Field Studies/)
+  assert.doesNotMatch(calls[0].prompt, /PRIVATE|secret|token/)
+  assert.deepEqual(result.fields, { title, author, year: '2024', journal })
+  assert.equal(result.source, 'Crossref with ChatGPT')
+  assert.equal(await fix({ useRecord: false }), undefined)
+  assert.equal(await fix({ placeholderTitle: false }), undefined)
+  assert.equal(await fix({ title: 'Different publication' }), undefined)
+  assert.equal(await fix({}, { ...saved, manualTitle: true }), undefined)
+})
+test('a complete DOI match still goes to the reader, which can reject the catalogue credits', async () => {
+  const saved = { ...item, title: 'Anywhere-' + hash(url).slice(0, 24), doi }
+  const doc = reader({ title, pages: [title + '\nAnne Taylor'] })
+  const calls = []
+  const agent = {
+    request: async ({ prompt }) => {
+      calls.push(JSON.parse(prompt.split('\n').at(-1)))
+      return { title, authors: ['Anne Taylor'], placeholderTitle: true, useRecord: false }
+    },
+  }
+  const result = await metadataProposal(doc, saved, { request, get: catalogue(), agent })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].citation.author, author)
+  assert.equal(calls[0].lines[0], title)
+  assert.deepEqual(result.fields, { title, author: 'Anne Taylor' })
+  assert.equal(result.source, 'PDF first page with ChatGPT')
+})
+test('the agent can read across author columns, with each complete name verified on the page', async () => {
+  const lines = [
+    title,
+    'Anne Taylor',
+    'West College',
+    'Pat Hill',
+    'South College',
+    'Ko Garcia',
+    'East College',
+    'Abstract',
+    'PRIVATE BODY',
+  ]
+  const tops = [0.1, 0.2, 0.22, 0.3, 0.32, 0.2, 0.22, 0.4, 0.45]
+  const doc = reader({
+    pages: [lines.join('\n')],
+    opening: lines.map((text, i) => ({ text, top: tops[i] })),
+  })
+  let prompt
+  const fix = (authors) =>
+    metadataProposal(
+      doc,
+      { ...item, title: 'export_19C11.r2' },
+      {
+        request,
+        agent: {
+          request: async (options) => {
+            prompt = options.prompt
+            return { title, placeholderTitle: true, authors, year: '2001', journal }
+          },
+        },
+      },
+    )
+  const result = await fix(author.split(' and '))
+  assert.deepEqual(result.fields, { title, author })
+  assert.match(prompt, /\[200,"Anne Taylor"\]/)
+  assert.match(prompt, /\[200,"Ko Garcia"\]/)
+  assert.doesNotMatch(prompt, /PRIVATE/)
+  for (const names of [
+    ['Anne Taylor', 'Ko Gar'],
+    ['Anne Taylor', 'Absent Name'],
+    ['Pat Hill', 'Pat Hill'],
+  ])
+    assert.deepEqual((await fix(names)).fields, { title })
+})
+test('signed-out recovery verifies the source URL and DOI without knowing the publisher', async () => {
+  const saved = { ...item, title: 'Anywhere-' + hash(url).slice(0, 24), doi, pdfs: [] }
+  const recover = (changes, record = saved) =>
+    metadataProposal({}, record, { request, get: catalogue(changes) })
+  assert.deepEqual((await recover()).fields, { title, author, year: '2024', journal })
+  assert.equal(await recover({}, { ...saved, url: url + '?different' }), undefined)
+  for (const changes of [
+    { DOI: undefined },
+    { DOI: '10.8888/other' },
+    { title: 'Malformed' },
+    { title: ['Untitled'] },
+  ])
+    assert.equal(await recover(changes), undefined)
 })
 test('lookup failure falls back to locally checked metadata and preserves populated fields', async () => {
   const agent = {
