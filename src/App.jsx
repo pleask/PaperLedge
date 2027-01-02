@@ -40,6 +40,7 @@ import { tree, matchesFolder } from '../desktop/folders.cjs'
 import AgentBar from './AgentBar.jsx'
 import { ZoteroDialog } from './ZoteroDialog.jsx'
 import { LibraryCheck } from './LibraryCheck.jsx'
+import { Reading } from './Reading.jsx'
 const categories = [
   ['All references', LibraryBig, () => true],
   ['With PDFs', FileText, (i) => i.pdfs.length],
@@ -372,6 +373,7 @@ function App() {
     set(result.state)
     reset(result.id)
     close()
+    if (result.readingWarning) return notify(result.readingWarning)
     notify(
       result.missingImages
         ? 'Saved the page. ' +
@@ -789,7 +791,7 @@ function App() {
               </section>
               <aside>
                 <div className="tabs">
-                  {['Details', 'Notes'].map((t) => (
+                  {['Details', 'Notes', 'Reading'].map((t) => (
                     <button
                       key={t}
                       className={panel === t ? 'active' : ''}
@@ -814,6 +816,14 @@ function App() {
                       </button>
                     )}
                   </div>
+                ) : panel === 'Reading' ? (
+                  <Reading
+                    key={it.id}
+                    state={s}
+                    it={it}
+                    revision={rev}
+                    {...{ notify, perform, navigate, show }}
+                  />
                 ) : panel === 'Notes' ? (
                   <Notes
                     key={it.id}

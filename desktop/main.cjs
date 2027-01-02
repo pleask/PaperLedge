@@ -28,7 +28,7 @@ if (testing) {
   app.dock?.hide()
 }
 const home = app.getPath('userData')
-const { readingLibrary } = require('./reading.cjs')
+const { readingLibrary, discovery } = require('./reading.cjs')
 const reading = readingLibrary(home)
 const modelPreference = require('./models.cjs').modelPreference(home)
 const { codexJson } = require('./rank.cjs')
@@ -564,8 +564,9 @@ function launchReader(choice = paperpane()) {
     await exec('/usr/bin/open', ['-a', choice, file])
   }
 }
+action('origin', (lib, id) => reading.origin(lib, id))
 action('saveNote', async (lib, ...args) => ({ ...(await lib.saveNote(...args)), state: state() }))
-action('add', async (lib, values, token, pdf, clip, destination, ticket) => {
+action('add', async (lib, values, token, pdf, clip, destination, ticket, reason) => {
   if (destination && lib.root !== destination) {
     if (!prefs.locations.includes(destination)) throw Error('Choose a connected folder.')
     lib = new Library(destination, prefs.profile, firstPage)
@@ -588,6 +589,24 @@ action('add', async (lib, values, token, pdf, clip, destination, ticket) => {
       )
     : undefined
   const result = await lib.add(values, bytes, clip, snapshot)
+  const pane = token && localFiles.get(token)?.pane
+  const reminder = clean(reason)
+  if (!result.duplicate || pane?.source || reminder) {
+    try {
+      const old = result.duplicate && reminder && (await reading.origin(lib, result.id)).reason
+      const combined = old && old !== reminder ? old + ' · ' + reminder : reminder
+      await reading.remember(
+        lib,
+        result.id,
+        discovery(values, pane, !!token),
+        combined.length <= 1000 ? combined || undefined : undefined,
+      )
+      if (combined.length > 1000)
+        result.readingWarning = 'This paper already has a long reminder. Open Reading to update it.'
+    } catch {
+      result.readingWarning = 'Reference saved. Couldn’t save the discovery details on this computer.'
+    }
+  }
   if (capture) {
     captures.delete(ticket)
     result.missingImages = (snapshot?.missed || 0) + (capture.snapshot.missed || 0)
