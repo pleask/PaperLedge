@@ -40,6 +40,7 @@ import { tree, matchesFolder } from '../desktop/folders.cjs'
 import AgentBar from './AgentBar.jsx'
 import { ZoteroDialog } from './ZoteroDialog.jsx'
 import { LibraryCheck } from './LibraryCheck.jsx'
+import { FullText } from './FullText.jsx'
 const categories = [
   ['All references', LibraryBig, () => true],
   ['With PDFs', FileText, (i) => i.pdfs.length],
@@ -271,6 +272,7 @@ function App() {
       if (key === 'refresh') refresh(true)
       if (key === 'ask') assistant.current?.focus()
       if (key === 'check') checkLibrary()
+      if (key === 'fullText') show(s?.active ? 'fullText' : 'folder')
       if (['folder', 'settings', 'zotero'].includes(key) && guard()) show(key)
     },
   }
@@ -621,6 +623,16 @@ function App() {
               </div>
               <div className="line tools">
                 <button
+                  title={
+                    'Search full text · ' + (window.shelf.platform === 'darwin' ? '⇧⌘F' : 'Ctrl+Shift+F')
+                  }
+                  aria-label="Search full text"
+                  className="secondary"
+                  onClick={() => show('fullText')}
+                >
+                  <Search /> Full text
+                </button>
+                <button
                   title="Refresh library"
                   aria-label="Refresh library"
                   className="icon"
@@ -886,6 +898,18 @@ function App() {
       )}
       {modal === 'zotero' && <ZoteroDialog close={close} onState={receive} />}
       {modal === 'check' && <LibraryCheck state={s} close={close} />}
+      {modal === 'fullText' && (
+        <FullText
+          key={s.libraryId}
+          state={s}
+          close={close}
+          view={(id, clip) => {
+            if (!navigate(id)) return
+            if (clip) tab('Notes')
+            close()
+          }}
+        />
+      )}
       {modal === 'chrome' && <ChromeHelp close={close} />}
       {modal === 'safari' && <SafariHelp close={close} />}
       {modal === 'settings' && (

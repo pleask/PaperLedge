@@ -48,6 +48,10 @@ Download missing files in Zotero, then repeat the import for the same library. C
 
 Existing entries keep their PaperLedge edits, notes and folder assignments. Later edits in Zotero stay in Zotero. If you need a fresh copy of everything as it stands today, choose a new empty destination. Keep the hidden `.zotero-import.json` in the library and `.zotero.json` in each imported entry when you move or back up the folder.
 
+## Search inside files
+
+Use the toolbar’s **Full text** button or **Ctrl+Shift+F** (**⇧⌘F** on Mac). The [offline index](full-text.md) covers every attached PDF, verified saved webpages and clips. Optional OCR can recognise scans. This local search works independently of the assistant.
+
 ## Search and ask questions
 
 Press **⌘F** or **⌘J** to focus the bar at the bottom. Type part of a title or a surname for up to five suggestions, without changing the main list. Suggestions run locally and also match tags, years, abstracts, identifiers and words in saved links. For an address ending in `shorebird-survey-methods`, try `shorebird survey`.

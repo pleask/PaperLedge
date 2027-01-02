@@ -96,6 +96,11 @@ let win,
 const send = (event, data) => {
   if (win && !win.isDestroyed() && ready) win.webContents.send(event, data)
 }
+const fullText = require('./full-text.cjs').fullTextService({
+  home,
+  helper: helper('ShelfText'),
+  report: (value) => send('fullTextProgress', value),
+})
 const paperpane = () =>
   testing && !app.isPackaged && process.env.PAPERLEDGE_TEST_PANE !== undefined
     ? process.env.PAPERLEDGE_TEST_PANE || undefined
@@ -171,6 +176,7 @@ async function select(root) {
   const lib = new Library(root, prefs.profile, firstPage)
   await lib.load()
   stop()
+  fullText.stop()
   library = lib
   prefs.active = root
   save()
@@ -450,9 +456,23 @@ action('checkLibrary', async (lib) => {
   }
 })
 handler('stopCheck', () => checker?.abort())
+handler('fullText', async (key, op, options = {}) => {
+  const lib = library
+  if (!lib || key !== hash(lib.root)) throw Error('The library changed. Search again.')
+  if (op === 'cancel') return fullText.stop('search', lib.root)
+  if (op === 'status') return fullText.status(lib)
+  if (op === 'clear') return fullText.clear(lib)
+  if (op !== 'search') throw Error('Unknown full-text search request.')
+  const { query, offset, ocr, language } = options
+  const result = await fullText.search(lib, { query, offset, ocr, language })
+  if (lib !== library) throw Error('The library changed. Search again.')
+  return result
+})
 handler('select', (root) => serial(() => select(root)))
 handler('forget', (root) =>
   serial(async () => {
+    if (!prefs.locations.includes(root)) throw Error('This folder is no longer connected.')
+    await fullText.clear({ root })
     prefs.locations = prefs.locations.filter((x) => x !== root)
     if (root === prefs.active) {
       clearWatcher()
@@ -578,6 +598,7 @@ action('add', async (lib, values, token, pdf, clip, destination, ticket) => {
   }
   if (library !== lib) {
     stop()
+    fullText.stop()
     library = lib
     prefs.active = lib.root
     save()
@@ -720,6 +741,7 @@ function createWindow() {
   win.on('closed', () => {
     importer.close()
     checker?.abort()
+    fullText.stop()
     clearWatcher()
     stop()
     win = null
@@ -737,6 +759,7 @@ app.on('before-quit', () => {
 })
 app.on('will-quit', () => {
   stop()
+  fullText.stop()
   account.close()
 })
 app.on('window-all-closed', () => {
@@ -854,6 +877,7 @@ app.whenReady().then(async () => {
           ['Import from Zotero…', undefined, 'zotero'],
           ['Check library…', undefined, 'check'],
           ['Search', 'CmdOrCtrl+F', 'search'],
+          ['Search full text…', 'CmdOrCtrl+Shift+F', 'fullText'],
           ['Ask PaperLedge', 'CmdOrCtrl+J', 'ask'],
           ['Refresh', 'CmdOrCtrl+R', 'refresh'],
           ['Settings', 'CmdOrCtrl+,', 'settings'],

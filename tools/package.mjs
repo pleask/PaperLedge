@@ -25,7 +25,7 @@ cpSync('dist', join(app, 'dist'), {
 })
 cpSync('desktop/preload.cjs', join(app, 'desktop/preload.cjs'))
 await build({
-  entryPoints: ['desktop/main.cjs', 'desktop/zotero-worker.cjs'],
+  entryPoints: ['desktop/main.cjs', 'desktop/zotero-worker.cjs', 'desktop/full-text-worker.cjs'],
   bundle: true,
   external: ['electron'],
   platform: 'node',

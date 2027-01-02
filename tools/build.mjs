@@ -19,9 +19,7 @@ const componentStyles = readdirSync('src')
   .sort()
 writeFileSync(
   'dist/app.css',
-  [...baseStyles, ...componentStyles]
-    .map((name) => readFileSync('src/' + name, 'utf8'))
-    .join('\n'),
+  [...baseStyles, ...componentStyles].map((name) => readFileSync('src/' + name, 'utf8')).join('\n'),
 )
 await build({
   entryPoints: { app: 'src/App.jsx', suggestions: 'src/suggestions.js' },
