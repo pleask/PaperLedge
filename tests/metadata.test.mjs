@@ -405,3 +405,46 @@ test('disabling chat web research keeps metadata requests off public catalogues'
   assert.equal(result.fields.title, title)
   assert.deepEqual(contacted, [])
 })
+
+test('short printed titles, a Ming-era date and a Chinese byline survive verification', async () => {
+  const recover = async (author, year) =>
+    metadataProposal(reader({ pages: ['海上贸易\n李明\n刊行 1480 年'] }), item, {
+      request,
+      agent: {
+        request: async () => ({ title: '海上贸易', placeholderTitle: true, authors: [author], year }),
+      },
+    })
+  const proposal = await recover('李明', '1480')
+  assert.deepEqual(proposal.fields, { title: '海上贸易', author: '李明', year: '1480' })
+  assert.equal(proposal.evidence.year, '刊行 1480 年')
+  assert.deepEqual((await recover('虚构', '1499')).fields, { title: '海上贸易' })
+})
+
+test('a reviewed correction is a one-use proposal bound to the exact library, revision and model', async () => {
+  const { repairReview } = await import('../desktop/repair.cjs')
+  const queue = repairReview()
+  const saved = []
+  const record = { ...item }
+  const lib = {
+    get: () => record,
+    repair(...args) {
+      saved.push(args)
+      return true
+    },
+  }
+  const offer = () =>
+    queue.stage(lib, 'reader', record, { fields: { title, year: '2025' }, source: 'First page' })
+  const pending = offer()
+  assert.equal(pending.changes[0].before, url)
+  assert.equal(saved.length, 0)
+  pending.changes[0].after = 'Forged'
+  await queue.confirm(lib, 'reader', pending.ticket)
+  assert.equal(saved[0][2].title, title)
+  await assert.rejects(queue.confirm(lib, 'reader', pending.ticket), /expired/)
+  await assert.rejects(queue.confirm(lib, 'other', offer().ticket), /expired/)
+  await assert.rejects(queue.confirm({ ...lib }, 'reader', offer().ticket), /expired/)
+  const stale = offer()
+  record.revision = 'v2'
+  await assert.rejects(queue.confirm(lib, 'reader', stale.ticket), /changed/)
+  assert.equal(saved.length, 1)
+})

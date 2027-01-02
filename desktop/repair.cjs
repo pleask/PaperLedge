@@ -1,4 +1,5 @@
 'use strict'
+const { randomUUID } = require('node:crypto')
 const { clean } = require('./library.cjs')
 const { metadataProposal } = require('./metadata.cjs')
 const { localTitle, suspect, sameTitle, placeholder } = require('./titles.cjs')
@@ -34,8 +35,6 @@ async function respaced(agent, title, signal) {
   })
   const t = clean(answer?.title, 800)
   if (!sameTitle(t, title) || t === title || suspect(t) || !/\p{Ll}/u.test(t) || !/\s/u.test(t)) return
-  for (const acronym of title.match(/\b(?:AI|ML|LLM|NLP|GPT|BERT|PDF|GPU|USA|EU|UK)\b/g) || [])
-    if (!t.includes(acronym)) return
   return t
 }
 // Public catalogue results pass through the same normaliser before review.
@@ -49,7 +48,7 @@ async function prepareCandidates(candidates, { agent, signal, report = () => {} 
       paper.clip ||
       paper.token ||
       !suspect(paper.title) ||
-      !['OpenAlex', 'Crossref', 'arxiv.org', 'www.arxiv.org'].includes(paper.provider)
+      paper.publicRecord !== true
     )
       continue
     signal?.throwIfAborted()
@@ -82,13 +81,14 @@ async function proposal(
   if (full) {
     const fix = await metadataProposal(lib, item, { agent, get, report, signal, request, issue })
     if (fix) return fix
-  } else if (dirty) {
+  } else if (dirty && !item.manualTitle) {
     const file = item.pdfs.length ? await lib.pdf(item.id) : undefined
     const fix = await localTitle(item, file, lib.readPage, signal)
     if (fix) return { fields: { title: fix.title }, source: fix.source }
   }
   if (
     manual &&
+    !item.manualTitle &&
     agent &&
     !item.repaired &&
     !placeholder(title, item.url) &&
@@ -107,7 +107,70 @@ async function proposal(
     }
   }
 }
-async function repairReferences({ lib, request, agent, report = () => {}, signal, get }) {
+// A preview is an expiring capability for exactly one server-side proposal.
+// The renderer can only confirm the ticket. No model or IPC-supplied fields
+// can be written back, even if the record changes while the dialog is open.
+function repairReview() {
+  let pending
+  return {
+    stage(lib, model, item, { fields, source, evidence = {} }) {
+      const ticket = randomUUID()
+      const { id, revision, title } = item
+      pending = {
+        lib,
+        model,
+        id,
+        revision,
+        ticket,
+        source,
+        fields: { ...fields },
+        until: Date.now() + 15 * 60 * 1000,
+      }
+      return {
+        kind: 'repairPreview',
+        local: true,
+        ids: [id],
+        title,
+        ticket,
+        source,
+        changes: Object.keys(fields).map((field) => ({
+          field,
+          before: item[field] || '',
+          after: fields[field],
+          evidence: evidence[field],
+        })),
+      }
+    },
+    async confirm(lib, model, ticket) {
+      const proposal = pending
+      pending = undefined
+      if (
+        !proposal ||
+        proposal.ticket !== ticket ||
+        Date.now() > proposal.until ||
+        proposal.lib !== lib ||
+        proposal.model !== model ||
+        !lib ||
+        lib.get(proposal.id)?.revision !== proposal.revision
+      )
+        throw Error('This review expired or the reference changed. Run Fix again.')
+      const { id, revision, fields, source } = proposal
+      const changed = await lib.repair(id, revision, fields, source, { metadata: true })
+      return {
+        kind: 'repair',
+        local: true,
+        ids: changed ? [id] : [],
+        message: changed
+          ? 'Updated the reference. You can undo this in Details.'
+          : 'No changes to this reference.',
+      }
+    },
+    clear() {
+      pending = undefined
+    },
+  }
+}
+async function repairReferences({ lib, request, agent, report = () => {}, signal, get, review }) {
   const intent = repairIntent(request.text, request.mode)
   if (!intent) throw Error('Specify which reference to correct.')
   const allowed = new Set(request.ids || [])
@@ -166,6 +229,7 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
       })
       if (!suggestion) continue
       signal?.throwIfAborted()
+      if (review && !intent.many) return review(item, suggestion)
       if (
         await lib.repair(item.id, item.revision, suggestion.fields, suggestion.source, {
           metadata: intent.full,
@@ -203,4 +267,4 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
       (ids.length ? ' You can undo each correction in Details.' : ''),
   }
 }
-module.exports = { repairIntent, proposal, repairReferences, prepareCandidates }
+module.exports = { repairReview, repairIntent, proposal, repairReferences, prepareCandidates }

@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
 import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
 import { paths, matchesFolder, tree } from '../desktop/folders.cjs'
-import { paperTitle, suspect, titleCase, prominentHeading } from '../desktop/titles.cjs'
+import { paperTitle, suspect, prominentHeading } from '../desktop/titles.cjs'
 import { Library, bib } from '../desktop/library.cjs'
 import { proposal, repairIntent, repairReferences, prepareCandidates } from '../desktop/repair.cjs'
 const original = 'AI,THEMEASUREMENT OFRISK,AND THEANALYSIS OFUNCERTAINTY'
 const printed = 'Preprint\nAI, THE MEASUREMENT OF RISK, AND\nTHE ANALYSIS OF UNCERTAINTY\nA. Person'
+const supplied = 'AI, THE MEASUREMENT OF RISK, AND THE ANALYSIS OF UNCERTAINTY'
 const corrected = 'AI, the Measurement of Risk, and the Analysis of Uncertainty'
 const sample = Buffer.from('%PDF-1.4\nsynthetic document\n')
 const doc = async () => ({ title: '', pages: [printed] })
@@ -45,27 +46,31 @@ test('parent folders count each record once and keep same-named branches distinc
 })
 test('a matching, spaced title from the first page fixes small caps without inventing words', async () => {
   const plan = paperTitle({ title: original }, await doc())
-  assert.deepEqual(plan, { title: corrected, source: 'PDF first page' })
+  assert.deepEqual(plan, { title: supplied, source: 'PDF first page' })
   assert.equal(paperTitle({ title: original }, { pages: ['AI and other unrelated claims'] }), undefined)
   assert.equal(paperTitle({ title: original }, { title: corrected }).title, corrected)
   assert.equal(suspect(corrected), false)
   assert.equal(suspect('Frontier systems and the FRONTIER Act'), false)
   assert.equal(suspect('AI'), false)
-  assert.equal(
-    titleCase("HOW MUCH SHOULD WE SPEND TO REDUCE A.I.'S EXISTENTIAL RISK?"),
-    "How Much Should We Spend to Reduce A.I.'s Existential Risk?",
-  )
-  assert.equal(
-    titleCase('MEASURING LLM AND GPT-4 PERFORMANCE IN NLP'),
-    'Measuring LLM and GPT-4 Performance in NLP',
-  )
-  assert.equal(titleCase('MEASURING FRONTIER AI PERFORMANCE'), 'Measuring Frontier AI Performance')
+  for (const title of [
+    'EVALUATING MRI AND EEG FOR RADIOLOGY',
+    'ÉTUDE DES RÉCIFS DE L’OCÉAN',
+    'MEASURING LLM AND GPT-4 PERFORMANCE IN NLP',
+  ]) {
+    assert.equal(paperTitle({ title }), undefined)
+    assert.equal(paperTitle({ title }, { pages: [title] }), undefined)
+  }
 })
 test('a series banner needs the matching byline, series number and canonical link', () => {
   const item = { title: 'NBER WORKING PAPER SERIES', author: 'D E Researcher' }
   const page =
     'NBER WORKING PAPER SERIES\nA STUDY OF PRICES\nD. E. Researcher\nWorking Paper 30242\nhttps://www.nber.org/papers/w30242'
-  assert.equal(paperTitle(item, { pages: [page] }).title, 'A Study of Prices')
+  for (const host of ['www.nber.org', 'unknown-repository.example']) {
+    assert.equal(
+      paperTitle(item, { pages: [page.replace('www.nber.org', host)] }).title,
+      'A STUDY OF PRICES',
+    )
+  }
   for (const wrong of [
     page.replace('D. E. Researcher', 'Anonymous'),
     page.replace('w30242', 'w20232'),
@@ -76,10 +81,10 @@ test('a series banner needs the matching byline, series number and canonical lin
 test('new PDF imports are corrected, stay reversible across restarts and keep the original key', async (t) => {
   const lib = await setup(t)
   const { id } = await lib.add({ title: original, ref: 'demo2030', author: 'A. Person' }, sample)
-  assert.equal(lib.get(id).title, corrected)
+  assert.equal(lib.get(id).title, supplied)
   await lib.load()
   assert.equal(lib.get(id).repaired.original, original)
-  assert.match(bib([lib.get(id)]), /AI, the Measurement of Risk/)
+  assert.match(bib([lib.get(id)]), /AI, THE MEASUREMENT OF RISK/)
   const revision = lib.get(id).revision
   await lib.undoRepair(id, revision)
   assert.equal(lib.get(id).title, original)
@@ -111,7 +116,7 @@ test('batch cleanup stays inside the requested results, never calls a network or
   }
   const r = await repairReferences(task)
   assert.deepEqual(r.ids, [subject.id])
-  assert.equal(lib.get(subject.id).title, corrected)
+  assert.equal(lib.get(subject.id).title, supplied)
   assert.equal(lib.items.find((i) => i.relative.startsWith('Two')).title, original)
   assert.match(await readFile(join(lib.root, 'One/record/info.yaml'), 'utf8'), /custom: project/)
   const now = lib.get(subject.id)
@@ -169,7 +174,7 @@ test('only a direct request can invoke a model on a malformed title, with exact 
   for (const answer of [
     'AI and Responsibility',
     'New Title',
-    'Ai, the Measurement of Risk, and the Analysis of Uncertainty',
+    'IA, the Measurement of Risk, and the Analysis of Uncertainty',
   ])
     assert.equal(
       await proposal(lib, item, { manual: true, agent: { request: async () => ({ title: answer }) } }),
@@ -229,8 +234,8 @@ test('a titleless PDF needs a conspicuous heading before ordinary text', () => {
     top: 0.05 + 0.02 * i,
   }))
   const doc = { pages: [texts.join('\n')], opening }
-  assert.equal(prominentHeading(doc), corrected)
-  assert.equal(paperTitle({ title: 'paper' }, doc).title, corrected)
+  assert.equal(prominentHeading(doc), supplied)
+  assert.equal(paperTitle({ title: 'paper' }, doc).title, supplied)
   assert.equal(
     prominentHeading({ ...doc, opening: opening.map((l) => ({ ...l, height: 10 })) }),
     undefined,
@@ -250,7 +255,7 @@ test('public add results can restore word boundaries without sharing a PDF, clip
     [
       { title: 'PRIVATEFOO AND PRIVATEBAR', provider: 'internal', token: 'secret' },
       { title: 'THEFIRSTITEM,AND THEOTHER', provider: 'Crossref', clip: 'private passage' },
-      { title: original, provider: 'OpenAlex', abstract: 'sensitive abstract' },
+      { title: original, provider: 'BotanyArchive', publicRecord: true, abstract: 'sensitive abstract' },
       { title: 'A NEW APPROACH TO NLP', provider: 'Crossref' },
     ],
     { agent },
@@ -260,7 +265,7 @@ test('public add results can restore word boundaries without sharing a PDF, clip
   assert.equal(records[0].title, 'PRIVATEFOO AND PRIVATEBAR')
   assert.equal(records[1].title, 'THEFIRSTITEM,AND THEOTHER')
   assert.equal(records[2].title, corrected)
-  assert.equal(records[3].title, 'A New Approach to NLP')
+  assert.equal(records[3].title, 'A NEW APPROACH TO NLP')
   const { id } = await lib.add(records[2])
   await lib.load()
   assert.equal(lib.get(id).repaired.original, original)
@@ -270,7 +275,7 @@ test('public add results can restore word boundaries without sharing a PDF, clip
 test('a second verified fix fills only missing fields and leaves both original values recoverable', async (t) => {
   const lib = await setup(t)
   const { id } = await lib.add({ title: 'RESEARCH ON NLP', doi: '10.1111/123' })
-  assert.equal(lib.get(id).title, 'Research on NLP')
+  assert.equal(lib.get(id).title, 'RESEARCH ON NLP')
   const get = async () => ({
     data: Buffer.from(
       JSON.stringify({ message: { title: ['Research on NLP'], published: { 'date-parts': [[2020]] } } }),
@@ -278,6 +283,7 @@ test('a second verified fix fills only missing fields and leaves both original v
   })
   await repairReferences({ lib, request: { text: 'fix this reference', selected: id }, get })
   assert.equal(lib.get(id).year, '2020')
+  assert.equal(lib.get(id).title, 'Research on NLP')
   await lib.undoRepair(id, lib.get(id).revision)
   assert.equal(lib.get(id).title, 'RESEARCH ON NLP')
   assert.equal(lib.get(id).year, '')
