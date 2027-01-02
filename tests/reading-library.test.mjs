@@ -41,6 +41,7 @@ test('publishes the bibliographic catalogue locally, without credentials, abstra
   assert.deepEqual(record.pdfs, ['a.pdf', 'b.pdf'])
   assert.equal(record.revision, item.revision)
   assert.equal(record.url, 'https://openreview.net/forum?id=paper1')
+  assert.equal(record.addressKey, hash(item.url))
   assert.ok(
     !JSON.stringify(record).includes('hidden') && !JSON.stringify(record).includes('Personal abstract'),
   )

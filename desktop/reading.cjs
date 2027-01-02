@@ -1,5 +1,6 @@
 'use strict'
 const path = require('node:path')
+const { publicURL } = require('./public-policy.cjs')
 const { passageDestination } = require('./locations.cjs')
 const { hash, webURL, doi } = require('./library.cjs')
 const { readingFiles, fileId, short, isHash, isId, isPage } = require('./reading-files.cjs')
@@ -30,6 +31,13 @@ function catalogueURL(value) {
   return clean.split(/[?#]/)[0]
 }
 
+// A repository may distinguish records only by query string. Preserve
+// exact identity for local tie breaking without publishing its parameters.
+function addressKey(url) {
+  const clean = publicURL(url)
+  return clean && hash(clean)
+}
+
 // Publish only bibliographic identifiers and attachment names. No notes,
 // abstract text, conversation or PDF bytes are copied into this catalogue.
 function catalogue(lib) {
@@ -43,6 +51,7 @@ function catalogue(lib) {
       year: short(item.year, 8),
       doi: item.doi,
       url: catalogueURL(item.url),
+      addressKey: addressKey(item.url),
       annotated: item.readerNotes?.some((n) => n.document === item.pdfs[0]),
       eprint: short(item.eprint, 80),
       pdfs: item.pdfs,
