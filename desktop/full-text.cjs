@@ -36,18 +36,20 @@ function fullTextService({ home, helper, report }) {
         const entries =
           op === 'status' || op === 'clear'
             ? []
-            : lib.items.map((item) => ({
-                id: item.id,
-                relative: item.relative,
-                pdfs: item.pdfs,
-                clips: item.clips,
-                snapshots: item.snapshots,
-                snapshotHashes: item.snapshotHashes,
-                revision: item.revision,
-                modified: item.modified,
-                zotero: item.zotero,
-                ...(item.zotero && { title: item.title, url: item.url }),
-              }))
+            : lib.items
+                .filter((item) => !args.allowed || args.allowed.has(item.id))
+                .map((item) => ({
+                  id: item.id,
+                  relative: item.relative,
+                  pdfs: item.pdfs,
+                  clips: item.clips,
+                  snapshots: item.snapshots,
+                  snapshotHashes: item.snapshotHashes,
+                  revision: item.revision,
+                  modified: item.modified,
+                  zotero: item.zotero,
+                  ...(item.zotero && { title: item.title, url: item.url }),
+                }))
         return run(
           { ...args, op, home, helper, root: lib.root, entries },
           signal ? AbortSignal.any([signal, abort]) : abort,
@@ -68,6 +70,10 @@ function fullTextService({ home, helper, report }) {
     status: (lib) => request(lib, 'status'),
     search: (lib, { query, offset, limit, ocr, language, signal }) =>
       request(lib, 'search', { query, offset, limit, ocr: ocr === true, language }, signal),
+    // A turn has no authority to open other files or enable OCR. Reuse verified
+    // scans and keep assistant searches out of the regular search dialog.
+    passages: (lib, { query, ids, offset, signal }) =>
+      request(lib, 'passages', { query, allowed: new Set(ids), offset, limit: 6 }, signal),
     sources: (lib, { title, doi, documents, refresh, signal }) =>
       request(lib, 'sources', { title, doi, documents, refresh }, signal),
     clear(lib) {

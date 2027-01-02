@@ -322,3 +322,31 @@ test(
     assert.deepEqual((await readdir(await lib.dir(lib.get(id)))).sort(), ['info.yaml', 'paper.pdf'])
   },
 )
+
+test(
+  'assistant filters before paging, expands in scope and keeps other cache entries',
+  localPDF,
+  async (t) => {
+    const { lib, service, search } = await fixture(t)
+    for (let i = 0; i < 8; i++)
+      await lib.add({ title: 'Different paper ' + i }, null, 'Seabirds outside ' + i)
+    const item = await lib.add(
+      { title: 'Permitted paper' },
+      await pdf('A record of seabirds on the coast.'),
+    )
+    const all = await search('seabirds')
+    assert.equal(all.total, 9)
+    const action = { query: 'seabirds', ids: [item.id] }
+    const within = await service.passages(lib, action)
+    assert.equal(within.total, 1)
+    assert.equal(within.stats.files, 1)
+    assert.equal(within.results[0].id, item.id)
+    assert.match(within.results[0].context, /record of seabirds/)
+    assert.doesNotMatch(JSON.stringify(within.results), /outside/)
+    assert.equal((await service.passages(lib, { ...action, offset: 1 })).results.length, 0)
+    assert.equal((await service.passages(lib, { ...action, ids: [] })).total, 0)
+    const again = await search('seabirds')
+    assert.equal(again.total, 9)
+    assert.equal(again.stats.refreshed, 0)
+  },
+)

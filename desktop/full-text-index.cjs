@@ -109,28 +109,37 @@ function queryFor(raw) {
   return terms.join(' AND ')
 }
 
-function hits(db, query, offset, limit) {
+function hits(db, query, offset, limit, passages = false) {
   const from = ` FROM words JOIN pages p ON p.id=words.rowid
     JOIN files f ON f.id=p.file JOIN checked c ON c.id=f.id WHERE words MATCH ?`
   const total = db.prepare('SELECT count(*) AS n' + from).get(query).n
-  if (offset >= total) offset = 0
+  if (offset >= total) {
+    if (passages) return { results: [], total, offset, limit }
+    offset = 0
+  }
   const rows = db
     .prepare(
       `SELECT f.ref AS id, f.document, f.kind, f.sha256, p.page, p.language,
     snippet(words,0,char(1),char(2),char(3),40) AS excerpt` +
+        (passages ? ',p.body' : '') +
         from +
         ' ORDER BY rank, f.id, p.page LIMIT ? OFFSET ?',
     )
     .all(query, limit, offset)
-  const results = rows.map(({ excerpt, language, ...hit }) => {
+  const results = rows.map(({ excerpt, language, body, ...hit }) => {
     const first = excerpt.indexOf('\u0001')
     const start = Math.max(0, first - 500)
     const marked = excerpt.slice(start, start + 1400)
+    const quote = marked.replace(/[\u0001-\u0003]/g, '').trim()
+    const where = body?.indexOf(quote)
+    const begin = Math.max(0, where - 800)
     return {
       ...hit,
+      ...(where >= 0 &&
+        body.indexOf(quote, where + 1) < 0 && { context: body.slice(begin, begin + 2400) }),
       ocr: !!language,
       snippet: marked.replaceAll('\u0003', '…'),
-      quote: marked.replace(/[\u0001-\u0003]/g, '').trim(),
+      quote,
     }
   })
   return { results, total, offset, limit }
@@ -306,7 +315,9 @@ async function update(db, options, query, signal, report) {
   }
   // An interrupted search keeps completed work. Results, including previews,
   // are restricted to the files verified during this particular search.
-  if (!signal.aborted) db.exec('DELETE FROM files WHERE id NOT IN (SELECT id FROM checked)')
+  // A scoped read must never evict cached files outside the selection.
+  if (!signal.aborted && options.op !== 'passages')
+    db.exec('DELETE FROM files WHERE id NOT IN (SELECT id FROM checked)')
   const scans = db
     .prepare(
       `SELECT count(*) FILTER(WHERE language IS NULL) AS pendingOCR,
@@ -393,7 +404,15 @@ async function sources(db, options, signal) {
 
 async function indexRequest(options, signal, report) {
   const { op, home, root, helper, refresh } = options
-  const query = op === 'search' ? queryFor(options.query) : null
+  if (op === 'passages') {
+    if (!(options.allowed instanceof Set)) throw Error('A reference scope is required.')
+    options = {
+      ...options,
+      entries: options.entries.filter((it) => options.allowed.has(it.id)),
+      ocr: false,
+    }
+  }
+  const query = op === 'search' || op === 'passages' ? queryFor(options.query) : null
   const build = !!query || (op === 'sources' && refresh)
   const file = await cachePath(home, root, build)
   if (op === 'clear') {
@@ -431,7 +450,7 @@ async function indexRequest(options, signal, report) {
     }
     const limit = Number.isSafeInteger(options.limit) ? Math.min(100, Math.max(1, options.limit)) : 40
     const offset = Number.isSafeInteger(options.offset) && options.offset > 0 ? options.offset : 0
-    return { ...hits(db, query, offset, limit), stats }
+    return { ...hits(db, query, offset, limit, op === 'passages'), stats }
   } finally {
     db.close()
   }
