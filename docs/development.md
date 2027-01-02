@@ -40,6 +40,8 @@ The apps share a light and dark palette in `src/elvet.css`. Keep the two copies 
 
 [The notes renderer](../src/NoteMarkdown.jsx) builds a limited set of React elements without HTML injection or remote images. [Imported annotations](../desktop/note-entries.cjs) use the Zotero records when the accompanying Markdown still matches the original export. Manual changes to the Markdown take precedence.
 
+An [explicit passage link](evidence.md) can also include the selected passage, a question and a comparison excerpt. Build both apps on the same branch in sibling folders named PaperPane and PaperLedge. Run `npm run test:evidence` in PaperLedge for a paired Electron test with simulated answers, local PDFs and saved webpages.
+
 ### Library format
 
 PaperLedge walks nested directories looking for Papis entries named `info.yaml`. It reads and writes the files directly. It doesn’t run Papis configuration scripts or update the Papis CLI cache. Here’s an entry with several optional files.

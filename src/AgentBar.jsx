@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { Prompt } from './Prompt.jsx'
+import { AnswerEvidence } from './AnswerEvidence.jsx'
 import { api, Account, ModelPicker, Spin } from './forms.jsx'
 import { chosenNumber as chosenIndex, lookupPhrase } from '../desktop/search.cjs'
 
@@ -625,26 +626,14 @@ const AgentBar = forwardRef(function AgentBar(
                 )}
               </>
             ) : r.kind === 'answer' ? (
-              <>
-                <p className="note">{r.answer}</p>
-                <div className="muted">
-                  Used {r.read} {r.read === 1 ? 'reference' : 'references'}
-                  {r.scopeSize > r.considered
-                    ? ' · Shortlisted ' + r.considered + ' of ' + r.scopeSize
-                    : ''}
-                </div>
-                {r.citations.map((c) => (
-                  <details key={c.number} className="source">
-                    <summary>
-                      [{c.number}] {c.title} · {typeof c.page === 'number' ? 'p. ' + c.page : c.page}
-                    </summary>
-                    <p>{c.text}</p>
-                    <button className="text-button" onClick={() => view(c.id)}>
-                      View reference <ArrowUpRight />
-                    </button>
-                  </details>
-                ))}
-              </>
+              <AnswerEvidence
+                state={state}
+                result={r}
+                question={prompt}
+                view={(id, inNotes) => {
+                  if (navigate(id, false, inNotes) !== false) expand(false)
+                }}
+              />
             ) : r.kind === 'search' ? (
               <>
                 <div className="result-line">
@@ -790,6 +779,7 @@ const AgentBar = forwardRef(function AgentBar(
       className="agent-dock"
       aria-label="PaperLedge assistant"
       onKeyDown={(e) => {
+        if (e.target.closest('dialog')) return
         if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
           if (options) menu(false)
           else expand(false)

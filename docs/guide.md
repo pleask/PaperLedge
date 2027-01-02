@@ -93,6 +93,10 @@ For large libraries, PaperLedge can shortlist up to 120 records and read passage
 - **Folders and tags.** Select a folder to see its contents and subfolders. Click a chevron to fold a branch without changing the list. Use **Details → Edit** to add tags, then click a tag to see the papers that share it.
 - **Citations.** In **Details**, click the citation key to copy it, or **BibTeX** for the whole entry. **Export** saves the current list as a BibTeX file. Choose **All references** first if you want the entire library.
 
+## Follow the evidence
+
+When an answer includes numbered citations, click one to check the passage. Choose **Compare passages** to inspect two sources together. [Follow the evidence](evidence.md) explains how the apps check highlights and handle repeated text.
+
 ## Fix reference metadata
 
 Select a reference and open **Details**. If it has several PDFs, choose the one with the title page. Click the **Fix** wand beside **Edit** (PaperLedge 0.5.5 or later).
