@@ -617,6 +617,12 @@ export function Editor({ initial, onDone, close, state }) {
               {field('Year', 'year', { maxLength: 8 })}
               {field('Citation key', 'ref', { placeholder: 'Automatic' })}
             </div>
+            {editing && draft.ref?.trim() && draft.ref.trim() !== initial.ref && (
+              <span className="warning" role="status">
+                Changing the citation key will break existing citations to {initial.ref}. Update those
+                citations if you save this change.
+              </span>
+            )}
             {field('Tags', 'tags', { placeholder: 'Comma-separated, e.g. Methods, To read' })}
             <div className="fields two">
               {field('DOI', 'doi')}

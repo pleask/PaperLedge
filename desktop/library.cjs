@@ -191,8 +191,8 @@ async function atomic(file, text, base) {
     await Promise.all([f.rm(temp, { force: true }), f.rmdir(lock)])
   }
 }
-// Only recognise the key produced by refFor on a bare URL and any collision
-// suffix added by uniqueRef. Custom citation keys must survive a correction.
+// Older versions could replace URL-derived keys. Only recognise a valid
+// legacy receipt for Undo. New repairs never change the citation key.
 function urlKey(title, ref) {
   const url = string(title)
   return (
@@ -668,29 +668,15 @@ class Library {
         if (!v.length) doc.delete(k)
         else doc.set(k, v)
       }
-      if (!doc.has('ref')) doc.set('ref', data.ref)
+      if (!string(doc.get('ref'))) doc.set('ref', data.ref)
     })
   }
   async repair(id, revision, fields, source, { metadata = false } = {}) {
     const item = this.get(id)
-    const replaceKey =
-      metadata &&
-      urlKey(item.repaired?.original || item.title, item.ref) &&
-      !webURL(fields.title || item.title)
-    if (
-      (!Object.keys(fields).length && !replaceKey) ||
-      item.repaired?.fields.some((k) => Object.hasOwn(fields, k))
-    )
+    if (!Object.keys(fields).length || item.repaired?.fields.some((k) => Object.hasOwn(fields, k)))
       return false
-    if (replaceKey) await this.load()
     await this.change(item, revision, (doc, data) => {
       const change = receipt(data, { ...fields }, source, metadata)
-      // Derive the replacement here. Neither model output nor a document
-      // can supply a citation key through the repair API.
-      if (replaceKey) {
-        change.before.ref = data.ref ?? null
-        change.after.ref = uniqueRef(refFor({ ...item, ...fields }), this.items)
-      }
       if (item.repaired) {
         for (const k of item.repaired.fields) {
           change.before[k] = data.shelf_repair.before[k]
@@ -700,7 +686,9 @@ class Library {
       }
       doc.set('shelf_repair', change)
       for (const [field, value] of Object.entries(change.after)) doc.set(field, value)
-      if (!doc.has('ref')) doc.set('ref', item.ref)
+      // Papis records can have an implicit key derived from the old fields.
+      // Freeze the exact value already shown or exported before they change.
+      if (!string(data.ref)) doc.set('ref', item.ref)
     })
     return true
   }
@@ -743,7 +731,7 @@ class Library {
             if (fix) {
               doc.set('shelf_repair', receipt(data, { title: fix.title }, fix.source))
               doc.set('title', fix.title)
-              if (!doc.has('ref')) doc.set('ref', it.ref)
+              if (!string(data.ref)) doc.set('ref', it.ref)
             }
           }
         }

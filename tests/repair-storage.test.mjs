@@ -27,11 +27,12 @@ async function setup(t) {
   return new Library(base, profile)
 }
 
-test('explicit metadata fix repairs a URL key, avoids collisions and rolls back in another session', async (t) => {
+test('metadata fix keeps the exported URL key across repairs, reloads and undo', async (t) => {
   const a = await setup(t)
   const { id } = await a.add({ ...original, tags: ['Read'] }, sample)
   await a.saveNote(id, null, 'Existing notes')
   const old = a.get(id)
+  const exported = bib([old]).split(',')[0].split('{')[1]
   const key = refFor(metadata)
   assert.equal(old.ref, refFor(original))
   const b = new Library(a.root, profile)
@@ -40,13 +41,15 @@ test('explicit metadata fix repairs a URL key, avoids collisions and rolls back 
   const initial = YAML.parse(await readFile(path, 'utf8'))
   await a.repair(id, old.revision, Object.freeze({ ...metadata }), 'PDF', explicit)
   const fixed = a.get(id)
-  assert.equal(fixed.ref, key + '-2')
+  assert.equal(fixed.ref, exported)
+  assert.equal(fixed.repaired.fields.includes('ref'), false)
   assert.equal(fixed.relative, old.relative)
   assert.equal(fixed.institution, metadata.institution)
-  assert.match(bib([fixed]), /@techreport\{smith2026independent-2,/)
+  assert.ok(bib([fixed]).startsWith('@techreport{' + exported + ','))
   assert.match(bib([fixed]), /institution = \{Research Office\}/)
   assert.match(bib([fixed]), /doi = \{10\.1111\/abc\}/)
   await b.load()
+  assert.equal(b.get(id).ref, exported)
   await b.undoRepair(id, b.get(id).revision)
   assert.deepEqual(YAML.parse(await readFile(path, 'utf8')), { ...initial, shelf_keep_title: true })
   assert.deepEqual(await readFile(await b.pdf(id)), sample)
@@ -66,15 +69,31 @@ test('automatic URL title recovery precedes key generation, while a custom key i
   assert.equal(lib.get(custom.id).ref, 'curated-key')
 })
 
-test('an earlier title correction can be followed by URL key repair and cannot undo over a later conflict', async (t) => {
+test('a later metadata correction keeps a suffixed URL key and cannot change the key alone', async (t) => {
   const lib = await setup(t)
   const key = refFor(original) + '-2'
   const { id } = await lib.add({ ...original, ref: key })
   await lib.repair(id, lib.get(id).revision, { title }, 'PDF')
   assert.equal(lib.get(id).ref, key)
-  assert.equal(await lib.repair(id, lib.get(id).revision, {}, 'PDF', explicit), true)
+  assert.equal(await lib.repair(id, lib.get(id).revision, {}, 'PDF', explicit), false)
+  await lib.repair(id, lib.get(id).revision, { year: '2026' }, 'PDF', explicit)
   const fixed = lib.get(id)
-  assert.equal(fixed.ref, 'independent')
+  assert.equal(fixed.ref, key)
+  await lib.undoRepair(id, fixed.revision)
+  assert.equal(lib.get(id).ref, key)
+  assert.equal(lib.get(id).title, url)
+})
+
+test('Undo still recognises legacy key changes and rejects conflicts', async (t) => {
+  const lib = await setup(t)
+  const key = refFor(original)
+  const path = join(lib.root, 'info.yaml')
+  const after = { title, ref: 'independent' }
+  const legacy = { source: 'PDF', before: { title: url, ref: key }, after }
+  await writeFile(path, YAML.stringify({ ...after, shelf_repair: legacy }))
+  const [fixed] = await lib.load()
+  const { id } = fixed
+  assert.ok(fixed.repaired.fields.includes('ref'))
   await lib.add({ title: 'Another record', ref: key })
   await assert.rejects(lib.undoRepair(id, fixed.revision), /citation key/)
   assert.equal(lib.get(id).title, title)
@@ -105,7 +124,7 @@ test('metadata is opt-in, restricted to bibliographic fields, and subject to sta
   assert.equal(lib.get(id).title, url)
 })
 
-test('Undo restores a native entry with no stored citation key and retains Papis-only data', async (t) => {
+test('repairs persist the original implicit key in a native record and retain Papis-only data', async (t) => {
   for (const ref of [undefined, '']) {
     const lib = await setup(t)
     const path = join(lib.root, 'info.yaml')
@@ -118,11 +137,12 @@ test('Undo restores a native entry with no stored citation key and retains Papis
     const [item] = await lib.load()
     await lib.repair(item.id, item.revision, metadata, 'PDF', explicit)
     const fixed = lib.get(item.id)
-    assert.equal(fixed.ref, 'smith2026independent')
+    assert.equal(fixed.ref, item.ref)
+    assert.equal(YAML.parse(await readFile(path, 'utf8')).ref, item.ref)
     await lib.undoRepair(item.id, fixed.revision)
     const text = await readFile(path, 'utf8')
     assert.match(text, /Native Papis entry/)
-    assert.deepEqual(YAML.parse(text), { ...native, shelf_keep_title: true })
+    assert.deepEqual(YAML.parse(text), { ...native, ref: item.ref, shelf_keep_title: true })
   }
 })
 
@@ -133,6 +153,7 @@ test('a forged receipt cannot use Undo to set an arbitrary citation key', async 
   const path = join(await lib.dir(lib.get(id)), 'info.yaml')
   const data = YAML.parse(await readFile(path, 'utf8'))
   data.shelf_repair.before.ref = 'unrelated'
+  data.shelf_repair.after.ref = data.ref
   await writeFile(path, YAML.stringify(data))
   await lib.load()
   assert.equal(lib.get(id).repaired, undefined)

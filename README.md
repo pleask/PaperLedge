@@ -38,7 +38,7 @@ Select a sentence in Chrome and open [**Save to PaperLedge**](docs/chrome.md). C
 
 ## Fix a reference saved under a web address
 
-When the title is just a URL, click the **Fix** wand in **Details**. In this example, PaperLedge reads the first page of the PDF and recovers the title, authors and year. [Review the changes](docs/guide.md#fix-reference-metadata) above **Citation**. If the key changed, update your manuscript or choose **Undo correction**.
+When the title is just a URL, click the **Fix** wand in **Details**. In this example, PaperLedge reads the first page of the PDF and recovers the title, authors and year. [Review the changes](docs/guide.md#fix-reference-metadata) above **Citation**. The original citation key still works in your manuscript.
 
 <p align="center">
   <picture>
@@ -47,7 +47,7 @@ When the title is just a URL, click the **Fix** wand in **Details**. In this exa
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/fix-after-dark.png">
-    <img src="docs/fix-after.png" width="330" alt="After correction, A Field Guide to Sky Brightness has two authors, a 2024 publication date and the key chen2024field.">
+    <img src="docs/fix-after.png" width="330" alt="After correction, Survey of Migratory Birds has three authors, a 2025 publication date and the original citation key.">
   </picture>
 </p>
 

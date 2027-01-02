@@ -101,8 +101,27 @@ try {
   const attachments = cli('list', '--all', '--file')
   assert.ok(attachments.includes(saved))
   assert.equal(await fs.readFile(saved, 'utf8'), snapshot.html)
+  // A real Papis export must keep matching citations written before Fix.
+  const url = 'https://example.org/report-2026.pdf'
+  const { id } = await shelf.add({ title: url, type: 'article', url })
+  const before = shelf.get(id)
+  const exported = () => cli('export', '--all', '--format', 'bibtex')
+  const citation = '@article{' + before.ref + ','
+  assert.ok(exported().includes(citation))
+  await shelf.repair(
+    id,
+    before.revision,
+    { title: 'Reports from the estuary', author: 'A. Example', year: '2026' },
+    'PDF',
+    { metadata: true },
+  )
+  const corrected = exported()
+  assert.match(corrected, /Reports from the estuary/i)
+  assert.ok(corrected.includes(citation))
+  await shelf.undoRepair(id, shelf.get(id).revision)
+  assert.ok(exported().includes(citation))
   console.log(
-    'Both directions passed, including offline webpages, nested folders, PDFs, notes, tags, custom fields and BibTeX.',
+    'Both directions passed, including offline webpages, nested folders, PDFs, notes, tags, custom fields and a stable BibTeX key through Fix and Undo.',
   )
 } finally {
   await fs.rm(tmp, { recursive: true, force: true })
