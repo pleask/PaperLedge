@@ -109,7 +109,9 @@ When an answer includes numbered citations, click one to check the passage. Choo
 
 Select a reference and open **Details**. If it has several PDFs, choose the one with the title page. Click the **Fix** wand beside **Edit** (PaperLedge 0.5.5 or later).
 
-PaperLedge checks the selected PDF, a saved webpage or the publication record. If you’re signed in, [ChatGPT can help identify the authors and publication details](#what-leaves-your-computer). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
+If you’re signed in, [ChatGPT checks the selected PDF or webpage and any matching publication record](#what-leaves-your-computer). It can recognise a download name saved as a title and read authors arranged in columns. PaperLedge checks the proposed details against the sources before saving them. When signed out, you can still recover a title from a clear PDF heading or a matching DOI.
+
+Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
 
 In this example, PaperLedge finds the title _Survey of Migratory Birds_, three authors and the year on the first page of a fictional PDF. It keeps the original citation key generated from the URL.
 
@@ -173,7 +175,7 @@ Follow a reference you already own in PaperPane, save the source sentence and re
 
 - **Local work.** Previewing suggestions, importing from Zotero, checking a library and reading a local PDF's details run locally. A synced folder still follows your storage provider's settings.
 - **Online lookups.** Online searches by title can send your query to OpenAlex or Crossref. When you’re signed in, `Add` can search the web for articles such as blog posts and reports or when a catalogue has no close match. The web search receives the query without your library, notes or chat history. Leave private details out of it. PaperLedge contacts websites to check results or open links you supply. A single-reference repair can look up a DOI or arXiv ID. If an entry lacks a readable local copy, **Fix** can fetch its public source link. Group title repairs run locally.
-- **ChatGPT.** Signed-in requests can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. ChatGPT may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** while signed in, PaperLedge can send the opening text of the selected PDF or webpage (up to 1,600 characters), its byline and the source domain. Fix excludes your notes and conversation.
+- **ChatGPT.** Signed-in requests can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. ChatGPT may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** while signed in, PaperLedge can send the saved title, source domain, opening text of the selected PDF or webpage (up to 1,600 characters), line positions and byline. It can also send the title, authors, year and venue from the publication record. Fix excludes your notes and conversation.
 
 Only use online features with material you have permission to share. PaperLedge keeps up to 20 exchanges in memory and can use the last five for follow-ups. **New chat** clears the conversation in the app.
 

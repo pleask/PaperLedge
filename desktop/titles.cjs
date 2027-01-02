@@ -1,4 +1,5 @@
 'use strict'
+const { hash } = require('node:crypto')
 // Keep automatic fixes narrow. A title printed in small capitals is often
 // extracted without spaces. Recover boundaries from the paper before
 // changing case. A replacement title needs evidence in the PDF itself.
@@ -19,9 +20,12 @@ const banners =
 function placeholder(s, url) {
   if (banners.test(s) || /^(?:https?:\/\/\S+|(?:\S+\.)?pdf|\d{4}\.\d{4,5}(?:v\d+)?)$/i.test(s))
     return true
+  if (!url || !s || /\s/.test(s)) return false
+  // PaperPane's cache suffix is derived from the exact source URL, regardless of site.
+  if (s.endsWith('-' + hash('sha256', url).slice(0, 24))) return true
   // Earlier direct PDF lookups dropped the extension. Only recognise a
   // filename-like slug when it matches the linked PDF's basename exactly.
-  if (!url || /\s/.test(s) || !/[-_.%].*[-_.%]/.test(s)) return false
+  if (!/[-_.%].*[-_.%]/.test(s)) return false
   const link = URL.parse(url)
   const file = link?.pathname.split('/').at(-1)
   return !!file && /^https?:$/.test(link.protocol) && /\.pdf$/i.test(file) && file.slice(0, -4) === s
