@@ -369,8 +369,9 @@ function App() {
     return matches.map((id) => index.get(id)).filter(Boolean)
   }, [base, matches])
   const { items: localResults, pending } = useLibrarySearch(visible, local)
+  const ranked = !!(matches || local.trim())
   const items = useMemo(() => {
-    if ((matches || local.trim()) && sort === 'recent') return localResults
+    if (ranked && sort === 'recent') return localResults
     const found = [...localResults]
     if (continuing && sort === 'recent')
       return found.sort((a, b) => history[b.id].time - history[a.id].time)
@@ -383,7 +384,7 @@ function App() {
             ? a.author.localeCompare(b.author)
             : (Date.parse(b.added) || b.modified) - (Date.parse(a.added) || a.modified),
     )
-  }, [localResults, matches, local, sort, continuing, history])
+  }, [localResults, ranked, sort, continuing, history])
   const listRef = useRef()
   useEffect(() => {
     if (!pending && listRef.current) listRef.current.scrollTop = 0
@@ -831,11 +832,7 @@ function App() {
                         }}
                       >
                         <option value="recent">
-                          {query || matches || local.trim()
-                            ? 'Relevance'
-                            : continuing
-                              ? 'Last read'
-                              : 'Recent'}
+                          {ranked ? 'Relevance' : continuing ? 'Last read' : 'Recent'}
                         </option>
                         <option value="title">Title</option>
                         <option value="author">Author</option>
@@ -932,14 +929,14 @@ function App() {
                       <BookOpen />
                     </div>
                     <h2>
-                      {continuing
+                      {continuing && !base.length
                         ? 'No reading history yet'
                         : all.length
                           ? 'No matches'
                           : 'Add your first reference'}
                     </h2>
                     <p>
-                      {continuing
+                      {continuing && !base.length
                         ? 'Open a document from this library in PaperPane to resume it here.'
                         : all.length
                           ? 'Try a different search or remove your filters.'
