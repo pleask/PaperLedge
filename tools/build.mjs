@@ -22,7 +22,7 @@ writeFileSync(
   [...baseStyles, ...componentStyles].map((name) => readFileSync('src/' + name, 'utf8')).join('\n'),
 )
 await build({
-  entryPoints: { app: 'src/App.jsx', suggestions: 'src/suggestions.js' },
+  entryPoints: { app: 'src/App.jsx', 'library-search': 'src/library-search.js' },
   bundle: true,
   minify: true,
   outdir: 'dist',

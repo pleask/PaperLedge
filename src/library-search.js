@@ -7,8 +7,7 @@ self.onmessage = ({ data: { records, term } }) => {
     const matches = rankedMatches(catalogue, term)
     self.postMessage({
       term,
-      confident: matches.some((m) => m.confident),
-      indices: matches.slice(0, 5).map(({ item }) => item.i),
+      indices: matches.map(({ item }) => item.i),
     })
   }
 }

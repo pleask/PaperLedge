@@ -5,6 +5,7 @@ import { PDFDocument, PDFString } from 'pdf-lib'
 import { mkdir, mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises'
 import { resolve, join, basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { stringify } from 'yaml'
 import assert from 'node:assert/strict'
 import { hash } from '../desktop/library.cjs'
@@ -151,6 +152,17 @@ try {
     )
   const mainId = hash(file).slice(0, 32)
   const itemId = hash(root + '\0Analysis')
+  // The reader writes history asynchronously. Await the actual IPC reply
+  // on each poll so a pending promise cannot satisfy the condition.
+  async function waitForSession(matches) {
+    const until = Date.now() + timeout
+    do {
+      const row = (await session())?.[itemId]
+      if (row && matches(row)) return row
+      await delay(50)
+    } while (Date.now() < until)
+    assert.fail('Timed out waiting for reading history: ' + matches)
+  }
   reader = await electron.launch({
     cwd: pane,
     args: [pane, '--hidden-test', '--disable-frame-rate-limit', ...flags],
@@ -208,32 +220,31 @@ try {
   await shelf.getByText(reason).waitFor()
   await book.locator('#page-input').fill('4')
   await book.locator('#page-input').press('Enter')
-  await shelf.waitForFunction(
-    async ([key, id]) => {
-      const row = (await window.shelf.call('readingHistory', key)).value?.data?.[id]
-      return row?.page === 3 && row?.questions.length === 1
-    },
-    [libraryId, itemId],
-  )
-  assert.equal((await session())[itemId].questions[0].text, question)
+  const saved = await waitForSession((row) => row.page === 3 && row.questions.length === 1)
+  assert.equal(saved.questions[0].text, question)
 
   await open(reader, paper)
   await book.locator('#reading-tab').filter({ hasText: there }).waitFor()
   await book.getByRole('tab', { name: here }).click()
   await shelf.evaluate(() => window.dispatchEvent(new Event('focus')))
   await shelf.locator('.nav-item').filter({ hasText: 'Continue reading' }).click()
+  const librarySearch = shelf.getByRole('searchbox', { name: 'Search library' })
+  const sort = shelf.getByRole('combobox', { name: 'Sort' }).locator('option:checked')
+  await shelf.locator('.row').filter({ hasText: here }).waitFor()
+  assert.equal(await sort.innerText(), 'Last read')
+  await librarySearch.fill('unrelated title xyzzypq')
+  await shelf.getByText('No matches', { exact: true }).waitFor()
+  assert.equal(await sort.innerText(), 'Relevance')
+  await librarySearch.fill('scoring incomplete')
+  await shelf.locator('.row').filter({ hasText: here }).waitFor()
+  await librarySearch.press('Escape')
+  assert.equal(await sort.innerText(), 'Last read')
   await shelf.locator('.row').filter({ hasText: here }).click()
   await shelf.getByRole('button', { name: new RegExp(question.slice(0, 25)) }).waitFor()
   await capture(shelf, 'reading-progress')
   // Close the whole reading session without quitting the app. The guide
   // remains open and does not belong to this library.
-  await shelf.waitForFunction(
-    async ([key, id]) => {
-      const row = (await window.shelf.call('readingHistory', key)).value?.data?.[id]
-      return row?.questions.length === 1
-    },
-    [libraryId, itemId],
-  )
+  await waitForSession((row) => row.questions.length === 1)
   await book.getByRole('tab', { name: /Reading a paper out of order/ }).click()
   for (const title of [here, there]) {
     const row = book.locator('.document-tab').filter({ hasText: title })
@@ -248,19 +259,11 @@ try {
   await book.getByRole('tab', { name: there }).waitFor()
   assert.equal(await book.locator('#page-input').inputValue(), '4')
   await book.getByRole('button', { name: 'Mark question resolved in PaperLedge' }).click()
-  await shelf.waitForFunction(
-    async ([key, id]) =>
-      (await window.shelf.call('readingHistory', key)).value?.data?.[id]?.questions.length === 0,
-    [libraryId, itemId],
-  )
+  await waitForSession((row) => row.questions.length === 0)
   console.log('Resumed page, related tabs, sidebar and a flagged question')
   await book.getByRole('textbox', { name: 'Question', exact: true }).fill(draft)
   await book.getByLabel('Follow citations').uncheck()
-  await shelf.waitForFunction(
-    async ([key, id]) =>
-      (await window.shelf.call('readingHistory', key)).value?.data?.[id]?.questions[0]?.draft,
-    [libraryId, itemId],
-  )
+  await waitForSession((row) => row.questions[0]?.draft)
   await shelf.evaluate(() => window.dispatchEvent(new Event('focus')))
   const pending = shelf.getByRole('button', { name: /Draft · How do the two definitions/ })
   await pending.waitFor()

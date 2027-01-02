@@ -119,11 +119,11 @@ try {
   await page.getByRole('button', { name: /Open or create a library/ }).click()
   await page.getByText('Add your first reference').waitFor()
 
-  // No query leaves the device while typing. Both public-search controls must
+  // No query leaves the device while typing. Signed-out catalogue lookup must
   // work on an empty library without admitting an unrelated catalogue hit.
   const online = (where) => page.locator(where).getByRole('button', { name: 'Search online' })
   await bar.fill(title)
-  await online('.suggestions').waitFor()
+  assert.equal(await page.getByRole('listbox').count(), 0)
   assert.deepEqual(await requests(), [])
   await bar.press('Enter')
   await online('.turn').waitFor()
@@ -159,9 +159,9 @@ try {
   await clear()
   const afterFirst = await requests()
   await bar.fill(short)
-  await online('.suggestions').waitFor()
+  assert.equal(await page.getByRole('listbox').count(), 0)
   assert.deepEqual(await requests(), afterFirst)
-  await online('.suggestions').click()
+  await submit('Add ' + short)
   await candidate.waitFor()
   assert.deepEqual(await requests(), [...afterFirst, url])
   assert.deepEqual(await webQueries(), [{ query: title }, { query: short }])
@@ -202,10 +202,7 @@ try {
   const priorQueries = await webQueries()
   const searchLocal = async (query) => {
     await bar.fill(query)
-    await page
-      .getByRole('listbox')
-      .getByRole('option', { name: /Independent Assessment/ })
-      .waitFor()
+    assert.equal(await page.getByRole('listbox').count(), 0)
     assert.equal(await page.locator('.active-filter, .turn').count(), 0)
     await bar.press('Enter')
     await page.locator('.turn .record-link').filter({ hasText: title }).waitFor()

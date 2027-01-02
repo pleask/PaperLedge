@@ -391,3 +391,17 @@ test('a saved snapshot is checked without refetching a page or reading any notes
   assert.deepEqual(calls, [[item.id, 1]])
   assert.match(result.source, /Saved webpage/)
 })
+
+test('disabling chat web research keeps metadata requests off public catalogues', async () => {
+  const contacted = []
+  const record = { ...item, doi: '10.1234/fixture' }
+  const result = await metadataProposal(reader(), record, {
+    request: { web: false },
+    get: async (url) => {
+      contacted.push(url)
+      throw Error('Network disabled')
+    },
+  })
+  assert.equal(result.fields.title, title)
+  assert.deepEqual(contacted, [])
+})

@@ -68,7 +68,13 @@ function stageCandidate(candidate) {
     return item
   }
   const previewTicket = randomUUID()
-  previews.set(previewTicket, url)
+  // Only public results can be reused as reading material on a follow-up.
+  // Never accept a URL, free-form source text or library ID from chat history.
+  const source =
+    item.origin && item.origin !== 'Library'
+      ? { ...item, clip: item.clip?.slice(0, 40000), passage: undefined }
+      : undefined
+  previews.set(previewTicket, { url, source, libraryId: library ? hash(library.root) : '' })
   if (previews.size > 160) previews.delete(previews.keys().next().value)
   return { ...item, previewTicket }
 }
@@ -536,7 +542,7 @@ handler('account', (action) => {
   if (['login', 'logout', 'check', 'cancel'].includes(action)) return account[action]()
 })
 handler('openCandidate', async (ticket) => {
-  const url = previews.get(ticket)
+  const url = previews.get(ticket)?.url
   if (!url) throw Error('This preview expired. Search again to open the link.')
   if (testing) return send('opened', { url })
   await shell.openExternal(url)
@@ -704,6 +710,11 @@ handler('command', async (key, request) => {
     const task = {
       lib: here,
       request,
+      priorSources: (Array.isArray(request.sources) ? request.sources : [])
+        .slice(0, 4)
+        .map((ticket) => previews.get(ticket))
+        .filter((entry) => entry?.libraryId === key && entry?.source)
+        .map((entry) => entry.source),
       agent:
         account.state.status === 'signedIn'
           ? { request: (options) => agent.request({ ...options, model }) }
@@ -727,6 +738,7 @@ handler('command', async (key, request) => {
     current.signal.throwIfAborted()
     if (library !== here) throw Error('The library changed.')
     if (reply.kind === 'add') reply.candidates = reply.candidates.map(stageCandidate)
+    if (reply.kind === 'answer' && reply.sources) reply.sources = reply.sources.map(stageCandidate)
     return reply
   } catch (e) {
     if (current.signal.aborted) throw Error('Stopped.')
@@ -844,14 +856,20 @@ async function runTest() {
       }
       console.log('Verified the Elvet interface in light, dark and system appearance.')
       await win.webContents.executeJavaScript(`{
+        const el = document.querySelector('.library-search input')
+        el.focus()
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'nonexistent')
+        el.dispatchEvent(new Event('input',{bubbles:true}))
+      }`)
+      await check("!!document.querySelector('.empty') && !document.querySelector('.row')")
+      await win.webContents.executeJavaScript("document.querySelector('.library-search button').click()")
+      await check("document.querySelector('.row strong')?.textContent==='Shared library self-test'")
+      await win.webContents.executeJavaScript(`{
         const el = document.querySelector('.composer textarea')
         el.focus()
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Find shared libarry')
         el.dispatchEvent(new Event('input',{bubbles:true}))
       }`)
-      await check(
-        "document.querySelector('[role=option]')?.textContent.includes('Shared library self-test')",
-      )
       await check("!document.querySelector('.turn, .active-filter')")
       await check("!document.querySelector('.composer .send').disabled")
       await win.webContents.executeJavaScript("document.querySelector('.composer .send').click()")
@@ -895,7 +913,7 @@ async function runTest() {
       importer.close()
       assert.equal(win.isVisible(), false)
       console.log(
-        'Confirmed hidden application startup, local suggestions, chat search, clip review, save, Markdown, local Zotero preview and isolated sign-in state.',
+        'Confirmed hidden application startup, local filtering, chat search, clip review, save, Markdown, local Zotero preview and isolated sign-in state.',
       )
       clearTimeout(timer)
       app.exit(0)

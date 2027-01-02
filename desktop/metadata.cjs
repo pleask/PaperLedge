@@ -232,7 +232,7 @@ async function metadataProposal(
     }
   }
   // A record with an identifier can be checked without sending search text.
-  if (id && (consult || dirty || !item.author || !item.year || !item.journal)) {
+  if (request.web !== false && id && (consult || dirty || !item.author || !item.year || !item.journal)) {
     report('Checking the publication identifier…')
     try {
       catalogue = await lookup(id, fetch, { requireDoi: consult || knownPlaceholder })
@@ -240,7 +240,15 @@ async function metadataProposal(
       signal?.throwIfAborted()
       issue('I couldn’t verify this reference in the catalogue. Check the DOI or try again.')
     }
-  } else if (request.fixMetadata && !pdf && !archive && !id && item.url && !item.pdfs?.length) {
+  } else if (
+    request.web !== false &&
+    request.fixMetadata &&
+    !pdf &&
+    !archive &&
+    !id &&
+    item.url &&
+    !item.pdfs?.length
+  ) {
     report('Reading the original source…')
     try {
       ;({ pdf, page } = (await fromLink(lib, item.url, fetch, signal)) || {})

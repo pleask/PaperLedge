@@ -1,5 +1,5 @@
 'use strict'
-// Used in both the main process and the suggestions worker. Local search never
+// Used in both the main process and the library search worker. Local search never
 // fetches a URL or sends library data to a service.
 const fold = (s = '') =>
   String(s)
@@ -24,8 +24,7 @@ const media = new Set(
 const words = (text) => fold(text).split(' ').filter(Boolean)
 const lookup =
   /^(?:(?:hey\s+)?(?:can|could|would|will)\s+you\s+)?(?:please\s+)?\/?(?:find(?:\s+me)?|search(?:\s+(?:my\s+)?library)?(?:\s+for)?|show(?:\s+me)?|look for|look up|pull up|locate|open|add)(?:\s+|[.…]*$)/i
-const titleQuestion =
-  /^(?:what(?:['’]s| is| was)|which is) (?:the )?(?:name|title|link|url) (?:of|for|to) /i
+const titleQuestion = /^(?:what(?:['’]s| is| was)|which is) (?:the )?(?:name|title) (?:of|for|to) /i
 function titleQuery(text) {
   let q = text.trim()
   if (lookup.test(q)) {
@@ -256,8 +255,7 @@ function rankedMatches(list, query, { loose = false } = {}) {
 function rank(list, query, options) {
   return rankedMatches(list, query, options).map((r) => r.item)
 }
-// Only the preview drops a leading command. Keep punctuation for URLs,
-// identifiers and apostrophes. Send the original prompt on Enter.
+// Preserve URLs, identifiers and apostrophes when offering an explicit online lookup.
 function suggestionQuery(text) {
   if (/[\r\n]/.test(text) || text.length > 240) return ''
   const query = titleQuery(text)

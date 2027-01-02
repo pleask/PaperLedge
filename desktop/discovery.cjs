@@ -4,12 +4,18 @@ const { clean, doi, webURL, duplicate } = require('./library.cjs')
 const { rankedMatches } = require('./search.cjs')
 const { findWebPages } = require('./web-discovery.cjs')
 
+const referencePattern =
+  /https?:\/\/[^\s<>"‘’“”]+|(?:doi:\s*)?10\.\d{4,9}\/[^\s<>"‘’“”]+|(?:arxiv:\s*)?(?:\b\d{4}\.\d{4,5}(?:v\d+)?\b|\b[a-z-]+(?:\.[a-z]+)?\/\d{7}(?:v\d+)?)/gi
+// A bare URL or a list of identifiers is an import. A URL followed by a
+// question is reading material for chat, even if it starts the message.
+function referenceList(text) {
+  const prose = text.replace(referencePattern, ' ')
+  if (prose === text) return false
+  const rest = prose.replace(/[\s,;|().]+/g, ' ').trim()
+  return /^(?:and )*(?:tag(?:ged)?\b.*|under (?:the )?tag\b.*|and)?$/i.test(rest)
+}
 function links(text) {
-  // Detect direct user input before requesting any title search.
-  const tokens =
-    text.match(
-      /https?:\/\/[^\s<>"‘’“”]+|(?:doi:\s*)?10\.\d{4,9}\/[^\s<>"‘’“”]+|(?:arxiv:\s*)?(?:\b\d{4}\.\d{4,5}(?:v\d+)?\b|\b[a-z-]+(?:\.[a-z]+)?\/\d{7}(?:v\d+)?)/gi,
-    ) || []
+  const tokens = text.match(referencePattern) || []
   return [
     ...new Set(
       tokens
@@ -204,4 +210,4 @@ async function discover({
   if (webSignIn) warnings.push('Sign in with ChatGPT to search the wider web, or paste a link.')
   return { kind: 'add', candidates, warnings, webSignIn }
 }
-module.exports = { discover, links, openAlex, crossref }
+module.exports = { discover, findTitle, links, referenceList, openAlex, crossref }

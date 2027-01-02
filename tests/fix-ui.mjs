@@ -32,7 +32,7 @@ await writeFile(
     url +
     '"\nref: ' +
     key +
-    '\nfiles: [paper.pdf]\ntype: article\ntags: [Fieldwork]\nnotes: [notes.md]\n',
+    '\ndoi: 10.1234/shorebirds\nfiles: [paper.pdf]\ntype: article\ntags: [Fieldwork]\nnotes: [notes.md]\n',
 )
 await writeFile(join(dir, 'paper.pdf'), data)
 await writeFile(join(dir, 'notes.md'), 'Local notes stay here.')
@@ -45,6 +45,11 @@ await writeFile(untouched, other)
 function startFixture(load) {
   if (!process.argv.includes('--hidden-shelf-test')) throw Error('Expected a hidden test window')
   const state = { status: 'signedIn' }
+  globalThis.lookups = []
+  load('./import.cjs').download = async (url) => {
+    globalThis.lookups.push(url)
+    return { data: Buffer.from(JSON.stringify({ message: { DOI: '10.1234/shorebirds' } })) }
+  }
   load('./account.cjs').createAccount = () => ({ state, check: () => state, close() {} })
   load('./terra-session.cjs').createReader = () => ({
     close() {},
@@ -107,10 +112,19 @@ try {
     assert.ok(await action.isDisabled())
   }
   await start()
+  const lookups = () => instance.evaluate(() => globalThis.lookups)
+  const expected = ['https://api.crossref.org/works/10.1234%2Fshorebirds']
+  assert.deepEqual(await lookups(), expected)
   await button('Stop metadata fix').click()
   await record.getByText('Stopped.').waitFor()
   assert.equal((await inspect()).title, url)
+  // The wand uses the same web preference as a typed repair request.
+  const options = page.getByRole('button', { name: 'Add and chat options' })
+  await options.click()
+  await page.getByLabel('Allow web research').uncheck()
+  await options.click()
   await start()
+  assert.deepEqual(await lookups(), expected)
   await page.locator('.row').filter({ hasText: 'A second reference' }).click()
   const active = record.locator('h2')
   await active.filter({ hasText: 'A second reference' }).waitFor()
@@ -146,6 +160,7 @@ try {
   await instance.evaluate(() => globalThis.finish())
   await record.getByText('No further changes to this reference.').waitFor()
   assert.deepEqual(await inspect(), current)
+  assert.deepEqual(await lookups(), expected)
   await page.screenshot({ scale: 'css', path: 'work/fix-repeat.png' })
   await button('Undo correction').click()
   await record.locator('h2').filter({ hasText: url }).waitFor()
