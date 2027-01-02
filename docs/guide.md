@@ -64,8 +64,8 @@ A library search shows its results in the main list. To search one folder, selec
 
 ### Search the library or look online
 
-- **Search saved references.** Send `Find shorebird survey` to search your library. ChatGPT can interpret descriptions when you’re signed in. To keep this search on your computer, choose a suggestion directly or search while signed out.
-- **Look online.** If there’s no close match, click **Search online** when it appears, or press **Tab** then **Enter**. You can also send `Find online shorebird survey methods`. Scholarly catalogues work while signed out. Sign in with ChatGPT to search the wider web. Where available, use **Preview** or click the source domain to check the article.
+- **Search saved references.** Send `Find shorebird survey` to search your library. Your selected model can interpret descriptions. Choose a suggestion directly for local matching.
+- **Look online.** If there’s no close match, click **Search online** when it appears, or press **Tab** then **Enter**. You can also send `Find online shorebird survey methods`. Scholarly catalogues work while signed out. Sign in with ChatGPT or [configure a search service](providers.md) to search the wider web. Where available, use **Preview** or click the source domain to check the article.
 - **Add a reference.** Send a DOI, arXiv ID, public HTTPS link or a title such as `Add Counting Shorebirds in Estuaries`. Check the match and destination before choosing **Add with PDF** or **Add to library**. Use **Review** to edit the details first. Searching alone doesn’t save anything.
 
 ### Find a collaborator's work
@@ -80,9 +80,9 @@ These searches check the records in the chosen scope locally, including imported
 
 ### Ask about the contents
 
-Choose **Settings → Sign in with ChatGPT** for searches by description and answers with citations. For example, send `Find the study that compared two ways to count shorebirds`. Select a result, choose **+ → Look in → Selected paper** and ask `How did the authors avoid counting the same bird twice?` Expand a citation to check the supporting passage.
+Choose **Settings → Sign in with ChatGPT** or [**Settings → AI providers…**](providers.md) for searches by description and answers with citations. You can add Claude, Gemini, the OpenAI API, an installed Ollama model or an OpenAI-compatible server. For example, send `Find the study that compared two ways to count shorebirds`. Select a result, choose **+ → Look in → Selected paper** and ask `How did the authors avoid counting the same bird twice?` Expand a citation to check the supporting passage.
 
-Click the model name beside the send button or open **Settings → AI model**. Choose **Astra 6.3**, **Sol 6.2**, **Terra 6.1** (the default) or **Luna 6**. PaperLedge remembers your choice on this computer, independently of PaperPane and anyone sharing your library. Your choice applies to new requests, including AI searches and **Fix**. An answer in progress stays with the original model.
+Click the model name beside the send button or open **Settings → AI model**. Choose **Astra 6.3**, **Sol 6.2**, **Terra 6.1** (the default) or **Luna 6**, or one of your saved profiles. PaperLedge remembers your choice on this computer, independently of PaperPane and anyone sharing your library. Your choice applies to new requests, including AI searches and **Fix**. An answer in progress stays with the original model.
 
 For large libraries, PaperLedge can shortlist up to 120 records and read passages from up to six sources for an answer. PDF extraction covers up to 160 pages and 1.5 million characters. Scans need a text layer for search. It can miss papers or passages. Narrow the scope and ask again if a relevant source is absent.
 
@@ -97,7 +97,7 @@ For large libraries, PaperLedge can shortlist up to 120 records and read passage
 
 Select a reference and open **Details**. If it has several PDFs, choose the one with the title page. Click the **Fix** wand beside **Edit** (PaperLedge 0.5.5 or later).
 
-PaperLedge checks the selected PDF, a saved webpage or the publication record. If you’re signed in, [ChatGPT can help identify the authors and publication details](#what-leaves-your-computer). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
+PaperLedge checks the selected PDF, a saved webpage or the publication record. If a model is connected, [it can help identify the authors and publication details](#what-leaves-your-computer). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
 
 In this example, PaperLedge finds the title _A Field Guide to Sky Brightness_, both authors and the year on the first page of a fictional PDF. It replaces the citation key generated from the URL with `chen2024field`.
 
@@ -156,8 +156,8 @@ To remove a folder from the sidebar, open **Settings → Connected folders → D
 ## What leaves your computer
 
 - **Local work.** Previewing suggestions, importing from Zotero, checking a library and reading a local PDF's details run locally. A synced folder still follows your storage provider's settings.
-- **Online lookups.** Online searches by title can send your query to OpenAlex or Crossref. When you’re signed in, `Add` can search the web for articles such as blog posts and reports or when a catalogue has no close match. The web search receives the query without your library, notes or chat history. Leave private details out of it. PaperLedge contacts websites to check results or open links you supply. A single-reference repair can look up a DOI or arXiv ID. If an entry lacks a readable local copy, **Fix** can fetch its public source link. Group title repairs run locally.
-- **ChatGPT.** Signed-in requests can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. ChatGPT may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** while signed in, PaperLedge can send the opening text of the selected PDF or webpage (up to 1,600 characters), its byline and the source domain. Fix excludes your notes and conversation.
+- **Online lookups.** Online searches by title can send your query to OpenAlex or Crossref. With ChatGPT or a configured web search service, `Add` can search the web for articles such as blog posts and reports or when a catalogue has no close match. The web search receives the query without your library, notes or chat history. Leave private details out of it. PaperLedge contacts websites to check results or open links you supply. A single-reference repair can look up a DOI or arXiv ID. If an entry lacks a readable local copy, **Fix** can fetch its public source link. Group title repairs run locally.
+- **[AI providers](providers.md).** Requests to your selected model can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. Your model may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** with a model connected, PaperLedge can send the opening text of the selected PDF or webpage (up to 1,600 characters), its byline and the source domain. Fix excludes your notes and conversation.
 
 Only use online features with material you have permission to share. PaperLedge keeps up to 20 exchanges in memory and can use the last five for follow-ups. **New chat** clears the conversation in the app.
 

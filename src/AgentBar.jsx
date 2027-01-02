@@ -238,7 +238,10 @@ const AgentBar = forwardRef(function AgentBar(
     alive = useRef(true),
     pending = useRef('')
   const active = state.locations.find((l) => l.root === state.active)
-  const connected = state.account.status === 'signedIn'
+  const profile = model.profile
+  const connected = profile ? !profile.locked : state.account.status === 'signedIn'
+  const assistantName = profile?.name || 'ChatGPT'
+  useEffect(() => include(false), [model.generation])
   const all = state.items
   const byId = useMemo(() => new Map(all.map((item) => [item.id, item])), [all])
   function view(id, collapse = true, open = false) {
@@ -291,9 +294,15 @@ const AgentBar = forwardRef(function AgentBar(
       last.current.querySelector('.candidate')?.scrollIntoView({ block: 'nearest' })
     })
   }, [expanded, turns.length, !!busy])
-  const prev = turns.at(-1)?.result
+  // Keep old replies readable, but don't send them, their result IDs or
+  // activity filters across provider changes. This also covers late replies.
+  const previous = turns.at(-1)
+  const prev = previous?.generation === model.generation ? previous.result : undefined
   function addTurn(user, result, prompt = user) {
-    setTurns((old) => [...old.slice(-19), { user, prompt, result, notes }])
+    setTurns((old) => [
+      ...old.slice(-19),
+      { user, prompt, result, notes, assistantName, generation: model.generation },
+    ])
     expand(true)
   }
   function reset() {
@@ -306,6 +315,7 @@ const AgentBar = forwardRef(function AgentBar(
   }
   // The inspector and composer share the same command slot and Stop button.
   async function request(payload, prompt, initial, progress) {
+    if (model.pending) throw Error('Wait for the model change to finish, then try again.')
     pending.current = prompt
     running.current = (message) => {
       wait(message)
@@ -313,7 +323,7 @@ const AgentBar = forwardRef(function AgentBar(
     }
     running.current(initial)
     try {
-      return await api('command', state.libraryId, payload)
+      return await api('command', state.libraryId, payload, model.value)
     } finally {
       running.current = null
       if (alive.current) wait('')
@@ -430,6 +440,7 @@ const AgentBar = forwardRef(function AgentBar(
     const list = effective === 'results' ? items : catalogue
     const allowed = new Set(list.map((item) => item.id))
     const history = turns
+      .filter((t) => t.generation === model.generation)
       .filter(
         (t) =>
           !t.result.local && !['error', 'connect', 'login', 'manual', 'add'].includes(t.result.kind),
@@ -547,7 +558,7 @@ const AgentBar = forwardRef(function AgentBar(
       notify(e.message)
     }
   }
-  function showTurn({ user, prompt, result: r }, i) {
+  function showTurn({ user, prompt, result: r, assistantName: author, generation }, i) {
     const records = (r.ids || [])
       .slice(0, 4)
       .map((id) => byId.get(id))
@@ -628,7 +639,7 @@ const AgentBar = forwardRef(function AgentBar(
               <>
                 <p className="note">{r.answer}</p>
                 <div className="muted">
-                  Used {r.read} {r.read === 1 ? 'reference' : 'references'}
+                  {author} · Used {r.read} {r.read === 1 ? 'reference' : 'references'}
                   {r.scopeSize > r.considered
                     ? ' · Shortlisted ' + r.considered + ' of ' + r.scopeSize
                     : ''}
@@ -653,9 +664,9 @@ const AgentBar = forwardRef(function AgentBar(
                     {!r.activity &&
                       !r.empty &&
                       (r.semantic
-                        ? ' Matched with ChatGPT.'
+                        ? ' Matched with ' + author + '.'
                         : r.fallback
-                          ? ' ChatGPT was unavailable, so I used local search.'
+                          ? ' ' + author + ' was unavailable, so I used local search.'
                           : ' Searched locally.')}
                   </span>
                   {!!records.length && (
@@ -675,6 +686,7 @@ const AgentBar = forwardRef(function AgentBar(
                   !r.activity &&
                   !r.empty &&
                   !connected &&
+                  !profile &&
                   !records.length &&
                   !!all.length && (
                     <button className="text-button" onClick={() => menu(true)}>
@@ -725,12 +737,18 @@ const AgentBar = forwardRef(function AgentBar(
                   Review changes
                 </button>
               </>
-            ) : r.kind === 'login' && !connected ? (
+            ) : r.kind === 'login' && !connected && !profile ? (
               <Account account={state.account} update={update} report={notify} />
             ) : (
               <>
                 <p className={r.kind === 'error' ? 'error' : ''}>
-                  {r.kind === 'login' ? 'ChatGPT connected.' : summary(r)}
+                  {r.kind === 'login'
+                    ? profile
+                      ? profile.locked
+                        ? 'Unlock this model in AI providers.'
+                        : assistantName + ' selected.'
+                      : 'ChatGPT connected.'
+                    : summary(r)}
                 </p>
                 {r.kind === 'connect' && (
                   <button className="text-button" onClick={connect}>
@@ -751,6 +769,7 @@ const AgentBar = forwardRef(function AgentBar(
               </p>
             ))}
             {r.webSignIn &&
+              generation === model.generation &&
               (connected ? (
                 <button
                   className="text-button"
@@ -877,12 +896,28 @@ const AgentBar = forwardRef(function AgentBar(
               </>
             )}
             <p className="hint">
-              Online lookups send your search terms to scholarly catalogues or web search.{' '}
-              {connected
-                ? 'ChatGPT can use your request, recent turns, matching metadata and excerpts for answers.'
-                : 'Sign in for meaning-based search and answers.'}
+              {profile && profile.search === 'none'
+                ? 'Online searches use public catalogues only.'
+                : 'Online lookups send your search terms to scholarly catalogues or web search.'}{' '}
+              {profile?.locked
+                ? 'Unlock this model in AI providers.'
+                : connected
+                  ? assistantName +
+                    ' can use your request, recent turns, matching metadata and excerpts for answers.'
+                  : 'Sign in or add a provider for meaning-based search and answers.'}
             </p>
-            {!connected && (
+            <button
+              type="button"
+              className="text-button"
+              disabled={model.pending}
+              onClick={() => {
+                menu(false)
+                model.open()
+              }}
+            >
+              AI providers…
+            </button>
+            {!connected && !profile && (
               <button
                 className="text-button"
                 onClick={() =>

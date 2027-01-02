@@ -59,7 +59,7 @@ async function prepareCandidates(candidates, { agent, signal, report = () => {} 
       report('Restoring word breaks in the catalogue title…')
       try {
         const title = await respaced(agent, paper.title, signal)
-        if (title) fix = { title, source: 'Title formatting with ChatGPT' }
+        if (title) fix = { title, source: 'Title formatting with ' + (agent.label || 'ChatGPT') }
       } catch {
         signal?.throwIfAborted()
       }
@@ -97,7 +97,11 @@ async function proposal(
     report('Checking the word breaks and capitalisation…')
     try {
       const fixed = await respaced(agent, title, signal)
-      if (fixed) return { fields: { title: fixed }, source: 'Title formatting with ChatGPT' }
+      if (fixed)
+        return {
+          fields: { title: fixed },
+          source: 'Title formatting with ' + (agent.label || 'ChatGPT'),
+        }
     } catch {
       signal?.throwIfAborted()
     }

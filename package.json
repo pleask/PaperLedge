@@ -14,7 +14,7 @@
     "test:chrome": "node tests/chrome.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:linux": "node tests/linux-ui.mjs",
-    "test:ui": "node tests/drop-ui.mjs && node tests/model-ui.mjs && node tests/ui.mjs && node tests/browsing.mjs && node tests/fix-ui.mjs && node tests/agent-search-ui.mjs && node tests/zotero-ui.mjs",
+    "test:ui": "node tests/drop-ui.mjs && node tests/model-ui.mjs && node tests/provider-ui.mjs && node tests/ui.mjs && node tests/browsing.mjs && node tests/fix-ui.mjs && node tests/agent-search-ui.mjs && node tests/zotero-ui.mjs",
     "package": "npm run build && node tools/package.mjs",
     "format": "prettier --write .",
     "test:papis": "node tests/papis.mjs",

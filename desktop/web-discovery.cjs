@@ -83,7 +83,7 @@ async function findWebPages({ query, signal, report, get = download, run = codex
   if (!text) return []
   signal.throwIfAborted()
   report('Searching the web for the original publication…')
-  // A separate, ephemeral web-enabled process sees only this typed search.
+  // The web search service receives only this typed public query.
   // No library, history, selected title, note, generated query or tag is sent.
   let searched = false
   const result = await run({
@@ -94,6 +94,7 @@ async function findWebPages({ query, signal, report, get = download, run = codex
     signal,
     timeoutMs: 24000,
     searchDomains: [],
+    publicQuery: text,
     searchStatus: (step) => {
       if (signal.aborted) return
       if (step === 'reviewing') {

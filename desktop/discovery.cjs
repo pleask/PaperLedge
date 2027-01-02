@@ -135,6 +135,7 @@ async function discover({
   signal,
   get = download,
   signedIn = false,
+  allowWeb = true,
   webFirst = false,
   webRequest,
 }) {
@@ -147,7 +148,7 @@ async function discover({
   let webSignIn = false
   // Only the original typed phrase may enter the web helper, never an
   // inferred title. Avoid doing multiple live searches for a batch import.
-  const web = !fromText.length && signedIn && requests.length === 1
+  const web = !fromText.length && signedIn && allowWeb && requests.length === 1
   for (const name of requests) {
     signal.throwIfAborted()
     try {
@@ -202,6 +203,8 @@ async function discover({
     }
   }
   if (webSignIn) warnings.push('Sign in with ChatGPT to search the wider web, or paste a link.')
+  if (signedIn && !allowWeb && !fromText.length && !candidates.length)
+    warnings.push('Choose a search service in AI providers for wider web searches, or paste a link.')
   return { kind: 'add', candidates, warnings, webSignIn }
 }
 module.exports = { discover, links, openAlex, crossref }

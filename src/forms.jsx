@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import models from '../desktop/models.json'
+import { ProviderSettings } from './ProviderSettings.tsx'
 export const api = async (name, ...args) => {
   const res = await window.shelf.call(name, ...args)
   if (res.error) throw Error(res.error)
@@ -154,29 +155,40 @@ export function LocationDialog({ state, close, onState, onZotero }) {
   )
 }
 export function ModelPicker({ model, report }) {
-  const current = models.find((m) => m.id === model.value) || models.find((m) => m.name === 'Terra')
+  const choices = [...models, ...model.providers.profiles]
+  const current = choices.find((m) => m.id === model.value)
   return (
     <span className="model-picker">
-      <span aria-hidden="true">{current.name}</span>
+      <span aria-hidden="true">
+        {current.name}
+        {current.locked ? ' · Locked' : ''}
+      </span>
       <ChevronDown aria-hidden="true" />
       <select
         aria-label="AI model"
-        title={'AI model · ' + current.name + ' ' + current.version}
+        title={
+          'AI model · ' +
+          current.name +
+          ' ' +
+          current.version +
+          (current.locked ? ' · Unlock in AI providers' : '')
+        }
         value={current.id}
         aria-busy={model.pending}
         aria-disabled={model.pending}
         onChange={(e) => model.change(e.target.value, report)}
       >
-        {models.map(({ id, name, version }) => (
+        {choices.map(({ id, name, version, locked }) => (
           <option key={id} value={id}>
             {name} {version}
+            {locked ? ' · Locked' : ''}
           </option>
         ))}
       </select>
     </span>
   )
 }
-export function Account({ account, update, report, children }) {
+export function Account({ account, update, report, children, profile }) {
   const status = account.status
   const signed = status === 'signedIn',
     pending = status === 'pending',
@@ -199,13 +211,17 @@ export function Account({ account, update, report, children }) {
               ? 'Finish in your browser'
               : wait
                 ? 'Checking sign-in…'
-                : 'Ask with ChatGPT'}
+                : profile
+                  ? 'ChatGPT account'
+                  : 'Ask with ChatGPT'}
         </b>
       </div>
       <p>
-        {signed
-          ? 'Questions use your ChatGPT plan.'
-          : 'Sign in to search by description or ask questions across papers. Local search and paper lookups also work when signed out.'}
+        {profile
+          ? 'Your selected model uses its own connection. ChatGPT sign-in is optional.'
+          : signed
+            ? 'Questions use your ChatGPT plan.'
+            : 'Sign in or configure another provider for questions and search by description. Local search and paper lookups also work when signed out.'}
       </p>
       <button className={signed ? 'secondary' : 'primary'} disabled={wait} onClick={change}>
         {wait ? <Spin /> : signed ? 'Sign out' : pending ? 'Cancel' : 'Sign in with ChatGPT'}
@@ -215,7 +231,20 @@ export function Account({ account, update, report, children }) {
     </div>
   )
 }
+export function ProviderDialog({ model, close }) {
+  return (
+    <Modal title="AI providers" close={close}>
+      <ProviderSettings
+        app="PaperLedge"
+        state={model.providers}
+        manage={model.manage}
+        codexId={model.providers.codexId || models.find((m) => m.name === 'Terra').id}
+      />
+    </Modal>
+  )
+}
 export function Preferences({ state, model, onState, close, report, update, forget, onCheck }) {
+  const [providers, showProviders] = useState(false)
   const [name, setName] = useState(state.profile.name),
     [error, setError] = useState('')
   async function set(command, value) {
@@ -226,6 +255,7 @@ export function Preferences({ state, model, onState, close, report, update, forg
       setError(e.message)
     }
   }
+  if (providers) return <ProviderDialog model={model} close={() => showProviders(false)} />
   return (
     <Modal title="Settings" close={close}>
       <div className="form">
@@ -297,11 +327,23 @@ export function Preferences({ state, model, onState, close, report, update, forg
           ))}
           <p className="hint">Disconnecting leaves the folder and its contents in place.</p>
         </div>
-        <Account account={state.account} update={update} report={report}>
+        <Account account={state.account} update={update} report={report} profile={model.profile}>
           <div className="line between model-setting">
             <div>
               <b>AI model</b>
-              <p>Used for new requests, including metadata fixes.</p>
+              <p>
+                {model.profile?.locked
+                  ? 'Unlock this model to use it.'
+                  : 'Used for new requests, including metadata fixes.'}
+              </p>
+              <button
+                type="button"
+                className="text-button"
+                disabled={model.pending}
+                onClick={() => showProviders(true)}
+              >
+                AI providers…
+              </button>
             </div>
             <ModelPicker model={model} report={setError} />
           </div>

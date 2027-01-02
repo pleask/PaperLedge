@@ -101,9 +101,9 @@ Press **Ctrl+F** (**⌘F** on Mac) to search by title, author or tag. Click a su
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `Find online light pollution and star counts` | Search for published studies. Check the source and preview a result before adding it.            |
 | `Add 2010.11929`                              | Look up an arXiv record and review the proposed reference. DOIs and public HTTPS links work too. |
-| `How did the authors choose their sample?`    | With ChatGPT connected, ask about a paper and open the passages behind the answer.               |
+| `How did the authors choose their sample?`    | With a model connected, ask about a paper and open the passages behind the answer.               |
 
-Public catalogue searches work without signing in. Connect ChatGPT to search by description, look further on the web or [ask questions about the papers](docs/guide.md#ask-about-the-contents).
+Public catalogue searches work without signing in. Connect ChatGPT or [add an API or local model](docs/providers.md) to search by description, look further on the web or [ask questions about the papers](docs/guide.md#ask-about-the-contents).
 
 ## Share a library
 
@@ -111,6 +111,6 @@ Put the library in a synced folder and [invite people through your storage provi
 
 ## Privacy
 
-Suggestions, PDF imports and Zotero imports run locally. Public searches can send the search terms to scholarly catalogues or web search. When you use ChatGPT, it can receive your question, relevant passages, reference details and recent conversation. Shared notes are excluded from answers unless you opt in. See [what leaves your computer](docs/guide.md#what-leaves-your-computer) for details.
+Suggestions, PDF imports and Zotero imports run locally. Public searches can send the search terms to scholarly catalogues or web search. Your selected model can receive your question, relevant passages, reference details and recent conversation. Shared notes are excluded from answers unless you opt in. See [what leaves your computer](docs/guide.md#what-leaves-your-computer) for details.
 
 If you run into a problem, check the [troubleshooting guide](docs/guide.md#troubleshooting) or [open an issue](https://github.com/pleask/PaperLedge/issues). Use a made-up example in a public report so your papers, notes and account details stay private.
