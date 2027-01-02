@@ -250,9 +250,18 @@ try {
   // Both apps are still open. Disconnect using the real checkbox to make
   // sure a cached catalogue cannot outlive this preference change.
   await shelf.getByRole('button', { name: 'Settings', exact: true }).click()
-  const links = shelf.getByRole('checkbox', { name: 'Link local documents with PaperPane' })
-  await links.click()
-  assert.equal(await links.isChecked(), false)
+  const settings = shelf.getByRole('heading', { name: 'PaperPane library links' }).locator('..')
+  async function setLinks(enabled) {
+    await settings.getByRole('checkbox', { checked: !enabled }).click()
+    // The preference becomes effective after the desktop process has
+    // finished removing or publishing the library catalogue.
+    await settings.getByRole('checkbox', { checked: enabled }).waitFor()
+    await book.waitForFunction(
+      async ([id, value]) => (await window.paperPane.ledge.status(id)).connected === value,
+      [mainId, enabled],
+    )
+  }
+  await setLinks(false)
   assert.equal((await book.evaluate((id) => window.paperPane.ledge.status(id), mainId)).connected, false)
   assert.equal(
     await book.evaluate(([id, doi]) => window.paperPane.ledge.resolve({ doi }, id), [mainId, doi]),
@@ -261,7 +270,7 @@ try {
   const local = await readdir(join(home, 'Reading'))
   assert.ok(local.some((name) => name.startsWith('origin-')))
   assert.ok(!local.some((name) => /^(catalogue|sessions)-/.test(name)))
-  await links.click()
+  await setLinks(true)
   assert.equal((await book.evaluate((id) => window.paperPane.ledge.status(id), mainId)).connected, true)
   await shelf.keyboard.press('Escape')
   assert.deepEqual(errors, [])
