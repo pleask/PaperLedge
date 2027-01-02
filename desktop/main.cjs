@@ -564,7 +564,16 @@ function launchReader(choice = paperpane()) {
     await exec('/usr/bin/open', ['-a', choice, file])
   }
 }
+action('readingHistory', (lib, since) => (prefs.readerLinks ? reading.history(lib, since) : null))
 action('origin', (lib, id) => reading.origin(lib, id))
+action('readingReason', async (lib, id, reason) => {
+  await reading.remember(lib, id, undefined, clean(reason, 1000))
+  return reading.origin(lib, id)
+})
+action('resumeReading', (lib, id, document, uid) => {
+  if (!prefs.readerLinks) throw Error('Enable PaperPane library links in Settings.')
+  return reading.resume(lib, id, document, uid, launchReader())
+})
 action('saveNote', async (lib, ...args) => ({ ...(await lib.saveNote(...args)), state: state() }))
 action('add', async (lib, values, token, pdf, clip, destination, ticket, reason) => {
   if (destination && lib.root !== destination) {
