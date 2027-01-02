@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto')
 const { promisify } = require('node:util')
 const exec = promisify(require('node:child_process').execFile)
 const { pathToFileURL } = require('node:url')
-const { markdownLocation, openLocation } = require('./locations.cjs')
+const { markdownLocation, passageDestination, openLocation, pruneLocations } = require('./locations.cjs')
 const { Library, webURL, doi, hash, bib, pdfCheck, clean } = require('./library.cjs')
 const { prepareSnapshot, maxEnvelope } = require('./archive.cjs')
 const { parseCapture, parseClipFile, download, lookup, fetchPDF, publicURL } = require('./import.cjs')
@@ -28,6 +28,8 @@ if (testing) {
   app.dock?.hide()
 }
 const home = app.getPath('userData')
+const { readingLibrary, discovery } = require('./reading.cjs')
+const reading = readingLibrary(home)
 const modelPreference = require('./models.cjs').modelPreference(home)
 const { codexJson } = require('./rank.cjs')
 const helper = (name) =>
@@ -40,6 +42,7 @@ const prefsPath = path.join(home, 'settings.json')
 let prefs = {
   locations: [],
   active: '',
+  readerLinks: true,
   reader: 'auto',
   profile: { name: os.userInfo().username, id: randomUUID().slice(0, 12) },
 }
@@ -130,6 +133,7 @@ const driveRoot = () => {
   return null
 }
 function state() {
+  if (library && prefs.readerLinks) void reading.publish(library).catch(() => {})
   return {
     ...prefs,
     model: modelPreference.get(),
@@ -453,6 +457,7 @@ handler('stopCheck', () => checker?.abort())
 handler('select', (root) => serial(() => select(root)))
 handler('forget', (root) =>
   serial(async () => {
+    if (!prefs.locations.includes(root)) throw Error('This folder is no longer connected.')
     prefs.locations = prefs.locations.filter((x) => x !== root)
     if (root === prefs.active) {
       clearWatcher()
@@ -461,6 +466,7 @@ handler('forget', (root) =>
       prefs.active = ''
     }
     save()
+    await reading.disconnect(root)
     if (!library && prefs.locations.length)
       try {
         return await select(prefs.locations[0])
@@ -484,6 +490,16 @@ handler('reader', async (value) => {
   save()
   return state()
 })
+handler('readerLinks', (enabled) =>
+  serial(async () => {
+    prefs.readerLinks = enabled === true
+    save()
+    if (!prefs.readerLinks) {
+      for (const root of prefs.locations) await reading.disconnect(root)
+    } else await reading.publish(library)
+    return state()
+  }),
+)
 handler('file', async () => {
   const file = await picker()
   return file ? prepareFile(file) : null
@@ -530,14 +546,36 @@ action('noteLink', async (lib, id, link) => {
       ? await markdownLocation(lib, id, link)
       : link?.target && (await lib.noteDestination(id, link.name, link.index, link.target))
   if (!destination) throw Error('This note has no saved position.')
-  await openLocation(home, destination, async (file) => {
+  await revealLocation(choice, destination)
+})
+action('openPassage', async (lib, id, target) => {
+  const choice = paperpane()
+  if (!choice) throw Error('Install PaperPane to open this passage at its source.')
+  await revealLocation(choice, await passageDestination(lib, id, target))
+})
+async function revealLocation(choice, destination) {
+  await openLocation(home, destination, launchReader(choice))
+}
+function launchReader(choice = paperpane()) {
+  if (!choice) throw Error('Install PaperPane to use this action.')
+  return async (file) => {
     if (testing) return send('opened', { file, choice })
     if (linux) return linux.openReader(choice, file)
     await exec('/usr/bin/open', ['-a', choice, file])
-  })
+  }
+}
+action('readingHistory', (lib, since) => (prefs.readerLinks ? reading.history(lib, since) : null))
+action('origin', (lib, id) => reading.origin(lib, id))
+action('readingReason', async (lib, id, reason) => {
+  await reading.remember(lib, id, undefined, clean(reason, 1000))
+  return reading.origin(lib, id)
+})
+action('resumeReading', (lib, id, document, uid) => {
+  if (!prefs.readerLinks) throw Error('Enable PaperPane library links in Settings.')
+  return reading.resume(lib, id, document, uid, launchReader())
 })
 action('saveNote', async (lib, ...args) => ({ ...(await lib.saveNote(...args)), state: state() }))
-action('add', async (lib, values, token, pdf, clip, destination, ticket) => {
+action('add', async (lib, values, token, pdf, clip, destination, ticket, reason) => {
   if (destination && lib.root !== destination) {
     if (!prefs.locations.includes(destination)) throw Error('Choose a connected folder.')
     lib = new Library(destination, prefs.profile, firstPage)
@@ -560,6 +598,24 @@ action('add', async (lib, values, token, pdf, clip, destination, ticket) => {
       )
     : undefined
   const result = await lib.add(values, bytes, clip, snapshot)
+  const pane = token && localFiles.get(token)?.pane
+  const reminder = clean(reason)
+  if (!result.duplicate || pane?.source || reminder) {
+    try {
+      const old = result.duplicate && reminder && (await reading.origin(lib, result.id)).reason
+      const combined = old && old !== reminder ? old + ' · ' + reminder : reminder
+      await reading.remember(
+        lib,
+        result.id,
+        discovery(values, pane, !!token),
+        combined.length <= 1000 ? combined || undefined : undefined,
+      )
+      if (combined.length > 1000)
+        result.readingWarning = 'This paper already has a long reminder. Open Reading to update it.'
+    } catch {
+      result.readingWarning = 'Reference saved. Couldn’t save the discovery details on this computer.'
+    }
+  }
   if (capture) {
     captures.delete(ticket)
     result.missingImages = (snapshot?.missed || 0) + (capture.snapshot.missed || 0)
@@ -673,6 +729,8 @@ function createWindow() {
       : { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 19, y: 20 } }),
     backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#29232f' : '#faf9fb',
     webPreferences: {
+      // Hidden integration windows need the same rendering cadence as a visible reader.
+      backgroundThrottling: !testing,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -827,6 +885,7 @@ async function runTest() {
 }
 app.whenReady().then(async () => {
   if (!primary) return
+  void pruneLocations(home).catch(() => {})
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(linux ? [] : [{ role: 'appMenu' }]),

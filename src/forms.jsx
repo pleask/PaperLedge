@@ -253,6 +253,21 @@ export function Preferences({ state, model, onState, close, report, update, forg
           </div>
         </div>
         <div>
+          <h3>PaperPane library links</h3>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!state.readerLinks}
+              onChange={(e) => set('readerLinks', e.target.checked)}
+            />
+            Match references and remember reading sessions
+          </label>
+          <p>
+            Your position and unfinished questions stay on this computer. Turning this off clears the
+            local list of matches and any saved reading sessions on this computer. Notes stay saved.
+          </p>
+        </div>
+        <div>
           <h3>Note author</h3>
           <p>
             Shown on new references and shared notes in PaperLedge. Each installation writes its own
@@ -384,6 +399,7 @@ export function Editor({ initial, onDone, close, state }) {
     tags: Array.isArray(initial.tags) ? initial.tags.join(', ') : initial.tags || '',
   })
   const report = draft.type === 'techreport'
+  const [reason, setReason] = useState('')
   const [identifier, setIdentifier] = useState(initial.doi || initial.url || '')
   const [dl, setDL] = useState(!!initial.pdf && !initial.token),
     [keep, setKeep] = useState(
@@ -458,6 +474,7 @@ export function Editor({ initial, onDone, close, state }) {
             keep ? draft.clip : '',
             destination,
             archive ? draft.snapshot?.ticket : undefined,
+            reason,
           ),
           false,
         )
@@ -550,6 +567,18 @@ export function Editor({ initial, onDone, close, state }) {
               </>
             )}
             {field('Title', 'title', { required: true, placeholder: 'Reference title' })}
+            {!editing && (
+              <label>
+                <span>Why save this? · Private to this computer</span>
+                <input
+                  type="text"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder="Optional reminder for your next reading session"
+                  maxLength={1000}
+                />
+              </label>
+            )}
             {field('Authors', 'author', { placeholder: 'Separate names with “and”' })}
             <div className="fields">
               <label>

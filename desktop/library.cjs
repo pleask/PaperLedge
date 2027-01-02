@@ -967,6 +967,7 @@ module.exports = {
   clean,
   safe,
   readText,
+  documentHashes,
   yamlOptions,
   receipt,
   parse,

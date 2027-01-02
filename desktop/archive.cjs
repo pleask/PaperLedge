@@ -302,20 +302,28 @@ function savedText(html, hashes) {
   if (!hashes.includes(createHash('sha256').update(body).digest('hex'))) return ''
   const page = parse(body)
   const chunks = []
+  // Match the reader's paragraph boundaries. Inventing a space before a
+  // comma or in the middle of an emphasised word breaks exact quote links.
+  const blocks = new Set(
+    'div main article section header p h1 h2 h3 h4 h5 h6 hr br blockquote pre ol ul li dl dt dd figure figcaption table caption thead tbody tfoot tr th td img'.split(
+      ' ',
+    ),
+  )
   function gather(node, depth) {
     if (depth > 170 || skip.has(node.nodeName)) return
     if (node.nodeName === '#text') {
       chunks.push(node.value)
       return
     }
+    const block =
+      blocks.has(node.nodeName) ||
+      (node.nodeName === 'math' && node.attrs.some((a) => a.name === 'display' && a.value === 'block'))
+    if (block) chunks.push('\n')
     if (node.nodeName === 'img') chunks.push(node.attrs.find((a) => a.name === 'alt')?.value || '')
-    if (
-      ['p', 'tr', 'li', 'div', 'h1', 'h2', 'h3', 'h4', 'br', 'pre', 'blockquote'].includes(node.nodeName)
-    )
-      chunks.push('\n')
     for (const child of node.childNodes || []) gather(child, depth + 1)
+    if (block) chunks.push('\n')
   }
   gather(page, 0)
-  return chunks.join(' ').replace(/\s+/g, ' ').trim().slice(0, 1500000)
+  return chunks.join('').replace(/\s+/g, ' ').trim().slice(0, 1500000)
 }
 module.exports = { prepareSnapshot, maxCapture, maxEnvelope, savedText }

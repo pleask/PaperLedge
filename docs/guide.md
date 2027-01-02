@@ -48,6 +48,10 @@ Download missing files in Zotero, then repeat the import for the same library. C
 
 Existing entries keep their PaperLedge edits, notes and folder assignments. Later edits in Zotero stay in Zotero. If you need a fresh copy of everything as it stands today, choose a new empty destination. Keep the hidden `.zotero-import.json` in the library and `.zotero.json` in each imported entry when you move or back up the folder.
 
+## Continue reading
+
+Open a library PDF in PaperPane. Choose **Continue reading** in PaperLedge and double-click the paper to reopen it with its sidebar, position and related tabs. In **Reading**, you can return to unfinished questions or leave yourself a private reminder. [Manage your private reading history](reading.md).
+
 ## Search and ask questions
 
 Press **⌘F** or **⌘J** to focus the bar at the bottom. Type part of a title or a surname for up to five suggestions, without changing the main list. Suggestions run locally and also match tags, years, abstracts, identifiers and words in saved links. For an address ending in `shorebird-survey-methods`, try `shorebird survey`.

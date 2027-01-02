@@ -1,0 +1,113 @@
+.reading h2 {
+  margin: 8px 0 15px;
+  font-size: 23px;
+  line-height: 1.18;
+}
+.reading section {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: 16px;
+}
+.reading h3 {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.reading p,
+.reading blockquote,
+.reading-draft blockquote {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.reading .reading-reason {
+  font-size: 13px;
+}
+.reading-progress {
+  margin-bottom: 12px;
+}
+.reading-progress progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  border: none;
+  margin: 9px 0 13px;
+}
+.reading-progress progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 8px;
+}
+.reading-progress progress::-webkit-progress-value {
+  background: var(--purple);
+  border-radius: 8px;
+}
+.reading-progress .primary {
+  width: 100%;
+}
+.reading-progress .primary + h3 {
+  margin-top: 17px;
+}
+.reading-link {
+  display: flex;
+  align-items: baseline;
+  text-align: left;
+  height: auto;
+  padding: 4px 0;
+  gap: 6px;
+  color: var(--purple);
+  font-weight: 550;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.reading-link:hover {
+  text-decoration: underline;
+}
+.reading-link svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transform: translateY(2px);
+}
+.reading-source {
+  background: var(--faint);
+  padding: 12px;
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.reading-source small,
+.reading-source strong {
+  display: block;
+  line-height: 1.5;
+}
+.reading-source small + strong {
+  margin-top: 5px;
+}
+.reading-source blockquote,
+.reading-draft blockquote {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.reading-source .text-button {
+  margin-top: 4px;
+}
+.reading-draft {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--faint);
+  overflow-wrap: anywhere;
+}
+.reading-status {
+  color: var(--purple);
+  font-weight: 550;
+  font-size: 11px;
+}
+.record .resume-line {
+  margin-top: 10px;
+  font-size: 12px;
+}
+@media (max-width: 1050px) {
+  aside .tabs {
+    gap: 12px;
+    padding-inline: 14px;
+  }
+}

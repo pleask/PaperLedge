@@ -4,6 +4,7 @@ import {
   ArrowDownWideNarrow,
   ArrowRight,
   BookOpen,
+  BookMarked,
   Check,
   Cloud,
   Compass,
@@ -40,11 +41,14 @@ import { tree, matchesFolder } from '../desktop/folders.cjs'
 import AgentBar from './AgentBar.jsx'
 import { ZoteroDialog } from './ZoteroDialog.jsx'
 import { LibraryCheck } from './LibraryCheck.jsx'
+import { useReadingHistory, Reading, ReasonDialog, progressLabel, questionCount } from './Reading.jsx'
+const readingCategory = 'Continue reading'
 const categories = [
   ['All references', LibraryBig, () => true],
   ['With PDFs', FileText, (i) => i.pdfs.length],
   ['Web pages', Globe2, (i) => i.snapshots.length || (i.type === 'misc' && i.url)],
   ['With notes', NotebookPen, (i) => i.readerNotes.length || i.notes.some((n) => !i.clips.includes(n))],
+  [readingCategory, BookMarked, (i, history) => !!history[i.id]],
 ]
 function ActivityCount({ result, id }) {
   const n = result?.counts?.[id]
@@ -81,6 +85,8 @@ function App() {
     actions = useRef(),
     backlog = useRef([]),
     processing = useRef(false)
+  const history = useReadingHistory(s)
+  const continuing = categories[cat][0] === readingCategory
   const query = result?.query || ''
   const matches = result?.ids
   function notify(text) {
@@ -152,7 +158,7 @@ function App() {
     return true
   }
   const receive = (state) => {
-    if (state.active !== s?.active) reset()
+    if (state.active !== s?.active || (continuing && !state.readerLinks)) reset()
     set(state)
   }
   async function refresh(manual = false) {
@@ -197,7 +203,10 @@ function App() {
     setFolder(path)
     tell('')
     setResult(null)
-    if (panel === 'Notes') tab('Details')
+    if (categories[next][0] === readingCategory) {
+      tab('Reading')
+      order('recent')
+    } else if (panel === 'Notes' || continuing) tab('Details')
   }
   function choose(id) {
     if (id === sel || guard()) {
@@ -311,9 +320,10 @@ function App() {
   const base = useMemo(
     () =>
       all.filter(
-        (i) => categories[cat][2](i) && matchesFolder(i, folder) && (!tag || i.tags.includes(tag)),
+        (i) =>
+          categories[cat][2](i, history) && matchesFolder(i, folder) && (!tag || i.tags.includes(tag)),
       ),
-    [all, cat, tag, folder],
+    [all, cat, tag, folder, history],
   )
   const items = useMemo(() => {
     let found
@@ -322,6 +332,8 @@ function App() {
       found = matches.map((id) => index.get(id)).filter(Boolean)
     } else found = [...base]
     if (matches && sort === 'recent') return found
+    if (continuing && sort === 'recent')
+      return found.sort((a, b) => history[b.id].time - history[a.id].time)
     return found.sort((a, b) =>
       sort === 'title'
         ? a.title.localeCompare(b.title)
@@ -331,7 +343,7 @@ function App() {
             ? a.author.localeCompare(b.author)
             : (Date.parse(b.added) || b.modified) - (Date.parse(a.added) || a.modified),
     )
-  }, [base, matches, sort])
+  }, [base, matches, sort, continuing, history])
   const it = items.find((i) => i.id === sel) || items[0]
   useEffect(() => {
     if (it && it.id !== sel) select(it.id)
@@ -372,6 +384,7 @@ function App() {
     set(result.state)
     reset(result.id)
     close()
+    if (result.readingWarning) return notify(result.readingWarning)
     notify(
       result.missingImages
         ? 'Saved the page. ' +
@@ -438,10 +451,18 @@ function App() {
     }
     actions.current.incoming({ fromDrop: true })
   }
+  const resume = (session, uid) =>
+    perform(() => api('resumeReading', s.libraryId, session.id, session.document, uid))
   const openItem = (item) =>
-    perform(() =>
-      api(item.pdfs.length ? 'open' : item.snapshots.length ? 'snapshot' : 'url', s.libraryId, item.id),
-    )
+    continuing && history[item.id]
+      ? resume(history[item.id])
+      : perform(() =>
+          api(
+            item.pdfs.length ? 'open' : item.snapshots.length ? 'snapshot' : 'url',
+            s.libraryId,
+            item.id,
+          ),
+        )
   return (
     <div
       className="layout"
@@ -501,17 +522,19 @@ function App() {
             <>
               <div className="group">
                 <div className="heading">Browse</div>
-                {categories.map(([title, Icon, include], i) => (
-                  <button
-                    className={'nav-item ' + (i === cat && !tag && !folder ? 'selected' : '')}
-                    key={i}
-                    onClick={() => filter(i)}
-                  >
-                    <Icon />
-                    <span>{title}</span>
-                    <small>{all.filter(include).length}</small>
-                  </button>
-                ))}
+                {categories.map(([title, Icon, include], i) =>
+                  title === readingCategory && !s.readerLinks ? null : (
+                    <button
+                      className={'nav-item ' + (i === cat && !tag && !folder ? 'selected' : '')}
+                      key={i}
+                      onClick={() => filter(i)}
+                    >
+                      <Icon />
+                      <span>{title}</span>
+                      <small>{all.filter((item) => include(item, history)).length}</small>
+                    </button>
+                  ),
+                )}
               </div>
               <Folders
                 key={s.libraryId}
@@ -673,7 +696,9 @@ function App() {
                           if (guard()) order(e.target.value)
                         }}
                       >
-                        <option value="recent">{query || matches ? 'Relevance' : 'Recent'}</option>
+                        <option value="recent">
+                          {query || matches ? 'Relevance' : continuing ? 'Last read' : 'Recent'}
+                        </option>
                         <option value="title">Title</option>
                         <option value="author">Author</option>
                         <option value="year">Year</option>
@@ -726,13 +751,23 @@ function App() {
                               {item.author?.replaceAll(' and ', ', ') || item.journal || item.ref}
                             </div>
                             <div className="tags">
-                              <ActivityCount id={item.id} result={result} />
-                              {item.tags.slice(0, 3).map((t) => (
-                                <span className="pill" key={t}>
-                                  {t}
+                              {continuing && (
+                                <span className="reading-status">
+                                  {progressLabel(history[item.id])}
+                                  {!!history[item.id].questions.length &&
+                                    ' · ' + questionCount(history[item.id].questions)}
                                 </span>
-                              ))}
-                              {item.tags.length > 3 && <small>+{item.tags.length - 3}</small>}
+                              )}
+                              <ActivityCount id={item.id} result={result} />
+                              {!continuing &&
+                                item.tags.slice(0, 3).map((t) => (
+                                  <span className="pill" key={t}>
+                                    {t}
+                                  </span>
+                                ))}
+                              {!continuing && item.tags.length > 3 && (
+                                <small>+{item.tags.length - 3}</small>
+                              )}
                             </div>
                           </div>
                           <div className="year">{item.year}</div>
@@ -757,11 +792,19 @@ function App() {
                     <div className="large">
                       <BookOpen />
                     </div>
-                    <h2>{all.length ? 'No matches' : 'Add your first reference'}</h2>
+                    <h2>
+                      {continuing
+                        ? 'No reading history yet'
+                        : all.length
+                          ? 'No matches'
+                          : 'Add your first reference'}
+                    </h2>
                     <p>
-                      {all.length
-                        ? 'Try a different search or remove your filters.'
-                        : 'Tell PaperLedge what to add below. You can also drop a PDF here or save a page from your browser.'}
+                      {continuing
+                        ? 'Open a document from this library in PaperPane to resume it here.'
+                        : all.length
+                          ? 'Try a different search or remove your filters.'
+                          : 'Tell PaperLedge what to add below. You can also drop a PDF here or save a page from your browser.'}
                     </p>
                     <div className="line wrap">
                       {result?.webQuery && (
@@ -789,7 +832,7 @@ function App() {
               </section>
               <aside>
                 <div className="tabs">
-                  {['Details', 'Notes'].map((t) => (
+                  {['Details', 'Notes', 'Reading'].map((t) => (
                     <button
                       key={t}
                       className={panel === t ? 'active' : ''}
@@ -814,6 +857,15 @@ function App() {
                       </button>
                     )}
                   </div>
+                ) : panel === 'Reading' ? (
+                  <Reading
+                    key={it.id}
+                    state={s}
+                    it={it}
+                    revision={rev}
+                    session={history[it.id]}
+                    {...{ notify, perform, navigate, show, resume }}
+                  />
                 ) : panel === 'Notes' ? (
                   <Notes
                     key={it.id}
@@ -832,6 +884,8 @@ function App() {
                     it={it}
                     state={s}
                     perform={perform}
+                    session={history[it.id]}
+                    resume={resume}
                     edit={() => showEditor(it)}
                     fix={(pdf, snapshot) => assistant.current?.fixMetadata(it, pdf, snapshot)}
                     fixStatus={fixStatus?.libraryId === s.libraryId ? fixStatus : null}
@@ -898,6 +952,17 @@ function App() {
           report={notify}
           forget={forget}
           onCheck={checkLibrary}
+        />
+      )}
+      {modal?.reason && (
+        <ReasonDialog
+          state={s}
+          {...modal.reason}
+          close={close}
+          saved={() => {
+            bump((n) => n + 1)
+            close()
+          }}
         />
       )}
       {modal?.editor && <Editor state={s} initial={modal.editor} close={close} onDone={addComplete} />}

@@ -1,8 +1,14 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
-const names =
-  'start pop checkLibrary stopCheck zotero stopZotero folder select forget profile reader file lookup extension account model cancel refresh notes noteLink saveNote add edit undoRepair attach open snapshot url openCandidate reveal bib command'.split(
-    ' ',
-  )
+const names = [
+  'start pop checkLibrary stopCheck',
+  'zotero stopZotero folder select forget',
+  'profile reader readerLinks origin file lookup extension',
+  'account model cancel refresh',
+  'readingHistory resumeReading readingReason',
+  'notes noteLink openPassage saveNote',
+  'add edit undoRepair attach',
+  'open snapshot url openCandidate reveal bib command',
+].flatMap((group) => group.split(' '))
 contextBridge.exposeInMainWorld('shelf', {
   platform: process.platform,
   call(name, ...args) {

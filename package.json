@@ -19,6 +19,7 @@
     "format": "prettier --write .",
     "test:papis": "node tests/papis.mjs",
     "test:webkit": "node tests/webkit.mjs && clang -fobjc-arc -framework Foundation tests/transport.m -o work/check-transport && work/check-transport",
+    "test:reading-pair": "node tests/reading-pair.mjs",
     "test:reading": "node tests/reading.mjs",
     "test:links": "node tests/note-links.mjs",
     "test:live": "node tests/live.mjs",

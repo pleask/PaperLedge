@@ -3,6 +3,7 @@ import { NoteMarkdown } from './NoteMarkdown.jsx'
 import { SavedNotes, PageLink } from './ReadingNotes.jsx'
 import {
   ArrowUpRight,
+  BookOpen,
   ChevronDown,
   Copy,
   ExternalLink,
@@ -13,7 +14,20 @@ import {
   WandSparkles,
 } from 'lucide-react'
 import { api, Spin, readerName } from './forms.jsx'
-export function Record({ it, state, perform, edit, fix, fixStatus, onState, notify, filter }) {
+import { progressLabel } from './Reading.jsx'
+export function Record({
+  it,
+  state,
+  perform,
+  edit,
+  fix,
+  fixStatus,
+  onState,
+  notify,
+  filter,
+  session,
+  resume,
+}) {
   const [file, setFile] = useState(0)
   const [snapshot, setSnapshot] = useState(0)
   const status = fixStatus?.id === it.id && fixStatus.revision === it.revision ? fixStatus : null
@@ -159,6 +173,11 @@ export function Record({ it, state, perform, edit, fix, fixStatus, onState, noti
       {!!it.pdfs.length && !!it.snapshots.length && (
         <button className="text-button" onClick={openSnapshot}>
           <ArrowUpRight /> Open snapshot
+        </button>
+      )}
+      {session && (
+        <button className="text-button resume-line" onClick={() => resume(session)}>
+          <BookOpen /> Continue reading · {progressLabel(session)}
         </button>
       )}
       <div className="line files">
