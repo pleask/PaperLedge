@@ -6,7 +6,7 @@ function pageLabel(item) {
   return /\.pdf$/i.test(item.document) ? 'p. ' + (item.page + 1) : 'Saved page'
 }
 
-export function CitingPapers({ state, it, navigate, perform }) {
+export function CitingPapers({ state, model, it, navigate, perform }) {
   const [pending, setPending] = useState(false)
   const [matches, set] = useState()
   const [error, fail] = useState('')
@@ -22,7 +22,7 @@ export function CitingPapers({ state, it, navigate, perform }) {
     ref.current = null
   }
   useEffect(() => () => stop(), [])
-  async function check() {
+  async function check(assisted = false) {
     if (pending) {
       stop()
       setPending(false)
@@ -30,11 +30,18 @@ export function CitingPapers({ state, it, navigate, perform }) {
     }
     setPending(true)
     fail('')
-    set(undefined)
+    if (!assisted) set(undefined)
     const ticket = crypto.randomUUID()
     ref.current = ticket
     try {
-      const result = await api('citedBy', state.libraryId, it.id, ticket)
+      const result = await api(
+        'citedBy',
+        state.libraryId,
+        it.id,
+        ticket,
+        false,
+        assisted ? { model: model.value } : undefined,
+      )
       if (ticket === ref.current) set(result)
     } catch (e) {
       if (ticket === ref.current) fail(e.message)
@@ -51,7 +58,7 @@ export function CitingPapers({ state, it, navigate, perform }) {
       <p className="muted">
         Check the local full-text index for citations and possible mentions in other papers.
       </p>
-      <button className="text-button" onClick={check}>
+      <button className="text-button" onClick={() => check()}>
         {pending ? (
           <>
             <Spin /> Stop checking
@@ -79,6 +86,18 @@ export function CitingPapers({ state, it, navigate, perform }) {
               : 'No matching passages found in the indexed text.'}
             {matches.limited && ' Only some documents or pages could be checked.'}
           </p>
+          {!pending &&
+            matches.results.some((m) => ['Possible mention', 'Bibliography'].includes(m.kind)) && (
+              <div>
+                <button className="text-button" disabled={model.pending} onClick={() => check(true)}>
+                  Check ambiguous citations with {model.profile?.name || 'ChatGPT'}
+                </button>
+                <p className="muted">
+                  Shares the reference and short excerpts from up to three matching documents with your
+                  reader.
+                </p>
+              </div>
+            )}
           {matches.results.map((match, i) => (
             <div className="reading-source" key={i} ref={i === 0 ? firstResult : undefined}>
               <small>
@@ -89,6 +108,12 @@ export function CitingPapers({ state, it, navigate, perform }) {
                 {match.title}
               </button>
               <blockquote>{match.quote}</blockquote>
+              {match.entry && (
+                <details>
+                  <summary>Reference entry · {pageLabel({ ...match, page: match.entryPage })}</summary>
+                  <blockquote>{match.entry}</blockquote>
+                </details>
+              )}
               {state.hasPaperPane && (
                 <button
                   className="text-button"

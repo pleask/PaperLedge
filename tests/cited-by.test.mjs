@@ -130,3 +130,31 @@ test('search excludes the selected record, duplicate bytes, and arbitrary input 
   ac.abort()
   await assert.rejects(citedBy(lib, 'A', index, ac.signal), { name: 'AbortError' })
 })
+
+test('a historical year allows the same verified citation as a recent year', () => {
+  const hits = citations(
+    { ...target, year: '1894' },
+    pages('A historical observation (Reed, 1894).', refs.replace('2024', '1894')),
+  )
+  assert.equal(hits[0].kind, 'Citation')
+})
+test('unfamiliar markers need exact, unique entry and body offsets', async () => {
+  const { assistedCitations } = await import('../desktop/cited-by.cjs')
+  const entry = '〔XIV〕L. Reed. A study of missing answers. 2024.'
+  const quote = 'Véase también 〔XIV〕.'
+  const find = async (text, first = { entry, marker: 'XIV' }) => {
+    const model = {
+      request: async ({ prompt }) => (prompt.startsWith('Locate') ? first : { matches: [0, 999, 0] }),
+    }
+    return assistedCitations(target, pages(text, entry), model, new AbortController().signal)
+  }
+  const [hit] = await find(quote)
+  assert.equal(hit.entry, entry)
+  assert.equal(hit.quote, quote)
+  assert.equal(hit.page, 0)
+  assert.equal(hit.entryPage, 1)
+  assert.equal(hit.kind, 'Possible citation')
+  assert.deepEqual(await find(quote, { entry: 'Made up ' + entry, marker: 'XIV' }), [])
+  assert.deepEqual(await find('See [XIVa].'), [])
+  assert.deepEqual(await find('No evidence here.'), [])
+})

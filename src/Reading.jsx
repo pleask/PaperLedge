@@ -59,7 +59,18 @@ function pageLabel(item) {
   return /\.pdf$/i.test(item.document) ? 'p. ' + (item.page + 1) : 'Saved page'
 }
 
-export function Reading({ state, it, session, perform, notify, navigate, show, revision, resume }) {
+export function Reading({
+  state,
+  model,
+  it,
+  session,
+  perform,
+  notify,
+  navigate,
+  show,
+  revision,
+  resume,
+}) {
   const [origin, set] = useState()
   useEffect(() => {
     let current = true
@@ -118,7 +129,7 @@ export function Reading({ state, it, session, perform, notify, navigate, show, r
           </p>
         )
       )}
-      {origin && (origin.sources.length > 0 || origin.via) && (
+      {origin && (
         <section>
           <div className="line between">
             <h3>Why I saved this</h3>
@@ -153,7 +164,7 @@ export function Reading({ state, it, session, perform, notify, navigate, show, r
           <p className="muted">Your reason, reading position and questions stay on this computer.</p>
         </section>
       )}
-      <CitingPapers {...{ state, it, perform, navigate }} />
+      <CitingPapers {...{ state, model, it, perform, navigate }} />
     </div>
   )
 }
