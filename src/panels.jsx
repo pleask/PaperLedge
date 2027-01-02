@@ -34,7 +34,7 @@ export function Record({ it, state, perform, edit, fix, fixStatus, onState, noti
         <div className="line record-actions">
           <button
             className="text-button fix-metadata"
-            title="Fix metadata using the PDF’s first page or source details. When signed in, ChatGPT can check these excerpts. Citation keys generated from a URL may also change."
+            title="Fix metadata while keeping the citation key. When signed in, ChatGPT can check excerpts from the PDF’s first page or source details."
             onClick={() => fix(file, snapshot)}
             disabled={fixStatus?.kind === 'pending'}
             aria-busy={fixing}
@@ -186,6 +186,7 @@ export function Record({ it, state, perform, edit, fix, fixStatus, onState, noti
               .map((key) => (key === 'ref' ? 'citation key' : key === 'doi' ? 'DOI' : key))
               .join(', ')}{' '}
             · {it.repaired.source}
+            {!it.repaired.fields.includes('ref') && ' · Kept citation key'}
           </span>
           <button
             className="text-button"

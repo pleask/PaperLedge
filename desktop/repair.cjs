@@ -160,16 +160,12 @@ async function repairReferences({ lib, request, agent, report = () => {}, signal
           issue = message
         },
       })
-      if (!suggestion && !wand) continue
+      if (!suggestion) continue
       signal?.throwIfAborted()
       if (
-        await lib.repair(
-          item.id,
-          item.revision,
-          suggestion?.fields || {},
-          suggestion?.source || 'Citation key',
-          { metadata: intent.full },
-        )
+        await lib.repair(item.id, item.revision, suggestion.fields, suggestion.source, {
+          metadata: intent.full,
+        })
       )
         ids.push(item.id)
     } catch (e) {

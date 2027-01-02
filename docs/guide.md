@@ -99,7 +99,7 @@ Select a reference and open **Details**. If it has several PDFs, choose the one 
 
 PaperLedge checks the selected PDF, a saved webpage or the publication record. If you’re signed in, [ChatGPT can help identify the authors and publication details](#what-leaves-your-computer). Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
 
-In this example, PaperLedge finds the title _A Field Guide to Sky Brightness_, both authors and the year on the first page of a fictional PDF. It replaces the citation key generated from the URL with `chen2024field`.
+In this example, PaperLedge finds the title _Survey of Migratory Birds_, three authors and the year on the first page of a fictional PDF. It keeps the original citation key generated from the URL.
 
 <p align="center">
   <picture>
@@ -108,11 +108,11 @@ In this example, PaperLedge finds the title _A Field Guide to Sky Brightness_, b
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="fix-after-dark.png">
-    <img src="fix-after.png" width="330" alt="After using Fix, the title, authors, year and citation key appear with Undo correction.">
+    <img src="fix-after.png" width="330" alt="After using Fix, the new details and unchanged citation key appear with Undo correction.">
   </picture>
 </p>
 
-PaperLedge keeps custom citation keys, notes, attachments and the existing folder. **If you’ve already cited the paper** and the key changed, update the citation in your manuscript or undo the correction.
+**Fix** preserves the key shown in **Details**. For an older Papis record without an explicit key, PaperLedge writes the previous inferred key before editing the metadata. Notes, attachments and the existing folder stay in place. To change the citation key deliberately, use **Edit** and update any documents that cite the old key. Undoing a correction made in an older version can restore that version’s previous key.
 
 **To tidy several titles at once**, choose **+ → Look in → Current results** in the message bar and send `Fix these references`. This checks titles locally. For just the selected title, send `Fix this title`.
 
