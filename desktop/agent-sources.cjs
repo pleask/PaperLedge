@@ -24,8 +24,15 @@ function sourceFor(item, origin, scope) {
 
 // Recognise explicit opt-outs even when a reader makes a bad tool call.
 // Never classify a research field from a word like "private" or "library".
-const offline =
-  /\b(?:offline|locally|local only|without (?:the )?(?:internet|web|searching|looking)|(?:don['’]t|do not|never|no|avoid|skip) (?:go |use |using |search(?:ing)? |look(?:ing)? (?:up )?|send .*?to )?(?:the )?(?:web|internet|online|public|external|outside sources|search)|(?:only|just) (?:use |check |search |in )?(?:my |the |our )?(?:library|papers?|documents?|references?))\b/i
+// Only explicit restrictions disable tools here. Words used inside a topic
+// are for the reader and the independent release check to interpret.
+const localOnly = [
+  /(?:^|[.!?,;:]\s*)(?:please\s+)?(?:offline|locally|local only|library only)(?=\s*(?:$|[.!?,;:]))/i,
+  /\b(?:search|check|look|answer|stay|keep (?:this|it)) (?:only )?(?:locally|offline)(?=\s*(?:$|[.!?,;:]|(?:for|about|in|only|and)\b))/i,
+  /\b(?:only|just) (?:use |check |search |in )?(?:my|our|the) (?:library|papers?|documents?|references?)\b/i,
+  /\b(?:my|our|the) (?:library|papers?|documents?|references?) only\b/i,
+  /\b(?:without|don['’]t|do not|never|no|avoid|skip) (?:go |use |using |search(?:ing)? |look(?:ing)? (?:up )?|send .*?to )?(?:the )?(?:web|internet|online|(?:public|external|outside) (?:sources?|lookups?|search(?:es)?)|search(?:ing|es)?)\b/i,
+]
 function publicTopic(raw) {
   if (
     typeof raw !== 'string' ||
@@ -86,7 +93,8 @@ function publicResearch({
   signal,
   extract,
 }) {
-  const allowed = request.web !== false && agent?.online !== false && !offline.test(input)
+  const allowed =
+    request.web !== false && agent?.online !== false && !localOnly.some((pattern) => pattern.test(input))
   const live = allowed && agent?.webSearch !== false && !!webRequest
   const supplied = allowed ? links(input).slice(0, 3) : []
   const tools = allowed

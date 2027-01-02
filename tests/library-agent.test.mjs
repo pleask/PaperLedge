@@ -190,6 +190,11 @@ test('opt-out, library-only requests and provider restrictions never start publi
     'No outside sources on tidal range',
     'do not search the web for biology',
     'please use only my library',
+    'Look in my library only',
+    'Search locally for coastal studies',
+    'Offline, what do we know about tides?',
+    'Please avoid external sources',
+    'What did the paper conclude? No web.',
   ]) {
     await ask(text, {
       read(data) {
@@ -780,4 +785,24 @@ test('a bulk request offers local title review only inside this filter without p
   assert.equal(calls.steps.length, 1)
   assert.doesNotMatch(JSON.stringify(calls.steps), /Safety Act/)
   assert.deepEqual(calls.downloads, [])
+})
+
+test('privacy controls do not override subject words inside a public topic', async () => {
+  for (const topic of [
+    'locally compact groups',
+    'offline education',
+    'public transport',
+    'library science',
+    'internal migration',
+    'private equity',
+  ]) {
+    const { calls } = await ask('Search ' + topic, {
+      topic,
+      plan: [{ action: 'web' }, { action: 'answer', answer: 'A source [1].', citations: [1] }],
+    })
+    assert.deepEqual(
+      calls.public.map((p) => p.publicQuery),
+      [topic],
+    )
+  }
 })
