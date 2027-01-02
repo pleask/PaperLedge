@@ -95,7 +95,7 @@ const ask = (
 
 test('the screenshot prompt answers with an openable source even when two saved titles match', async () => {
   const { result, calls } = await ask(prompt, {
-    topic: 'rsi safety act of 2026',
+    topic: 'RSI Safety Act of 2026',
     plan: [
       { action: 'web' },
       { action: 'answer', answer: 'Here is the source link [1].', citations: [1] },
@@ -804,5 +804,16 @@ test('privacy controls do not override subject words inside a public topic', asy
       calls.public.map((p) => p.publicQuery),
       [topic],
     )
+  }
+})
+
+test('a topic selector cannot use patterns or supply new words for a public request', async () => {
+  for (const topic of ['rsi .+ 2026', 'rsi safety act 2026', 'other topics']) {
+    const { calls } = await ask(prompt, {
+      topic,
+      plan: [{ action: 'web' }, { action: 'answer', answer: 'No approved public topic.' }],
+    })
+    assert.deepEqual(calls.public, [])
+    assert.deepEqual(calls.downloads, [])
   }
 })

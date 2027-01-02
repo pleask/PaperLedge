@@ -74,10 +74,11 @@ async function release(agent, input, signal) {
     { topic: string, readLinks: { type: 'boolean' } },
   )
   const literal = publicTopic(decision?.topic)
-  // Slice the original, including its case. Do not echo generated terms.
-  const start = literal ? input.indexOf(literal) : -1
+  // A reader may capitalise a title. Match literally and release only the
+  // original substring, never a reconstructed or model-written query.
+  const original = literal && new RegExp(RegExp.escape(literal), 'iu').exec(input)?.[0]
   return {
-    topic: start < 0 ? '' : input.slice(start, start + literal.length),
+    topic: publicTopic(original),
     readLinks: decision?.readLinks === true,
   }
 }
