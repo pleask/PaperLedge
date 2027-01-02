@@ -60,7 +60,12 @@ try {
   )
   await shelf.screenshot({ path: 'work/offline-record.png', scale: 'css' })
   await shelf.getByRole('button', { name: 'Notes', exact: true }).click()
-  reader = await electron.launch({ cwd: pane, args: [pane, '--hidden-test'] })
+  // Keep the hidden guide rendering on virtual displays that throttle
+  // animation frames to one per second. The PDF readiness check stays intact.
+  reader = await electron.launch({
+    cwd: pane,
+    args: [pane, '--hidden-test', '--disable-frame-rate-limit'],
+  })
   page = await reader.firstWindow()
   page.setDefaultTimeout(10000)
   page.on('pageerror', onError)

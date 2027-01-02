@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { art, copyFonts } from './art.mjs'
 import { buildChrome } from './chrome.mjs'
-import { mkdirSync, cpSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, cpSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 const cmd = (exe, args) => execFileSync(exe, args, { stdio: 'inherit' })
@@ -12,9 +12,14 @@ cpSync('safari', safari, { recursive: true })
 copyFonts('dist')
 buildChrome()
 cpSync('src/index.html', 'dist/index.html')
+// Keep the base cascade fixed. Each component may add its own scoped stylesheet.
+const baseStyles = ['elvet.css', 'app.css', 'notes.css', 'note-markdown.css']
+const componentStyles = readdirSync('src')
+  .filter((name) => name.endsWith('.css') && !baseStyles.includes(name))
+  .sort()
 writeFileSync(
   'dist/app.css',
-  ['elvet.css', 'app.css', 'notes.css', 'note-markdown.css']
+  [...baseStyles, ...componentStyles]
     .map((name) => readFileSync('src/' + name, 'utf8'))
     .join('\n'),
 )

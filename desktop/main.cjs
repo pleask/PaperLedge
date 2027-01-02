@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto')
 const { promisify } = require('node:util')
 const exec = promisify(require('node:child_process').execFile)
 const { pathToFileURL } = require('node:url')
-const { markdownLocation, openLocation } = require('./locations.cjs')
+const { markdownLocation, passageDestination, openLocation, pruneLocations } = require('./locations.cjs')
 const { Library, webURL, doi, hash, bib, pdfCheck, clean } = require('./library.cjs')
 const { prepareSnapshot, maxEnvelope } = require('./archive.cjs')
 const { parseCapture, parseClipFile, download, lookup, fetchPDF, publicURL } = require('./import.cjs')
@@ -530,12 +530,24 @@ action('noteLink', async (lib, id, link) => {
       ? await markdownLocation(lib, id, link)
       : link?.target && (await lib.noteDestination(id, link.name, link.index, link.target))
   if (!destination) throw Error('This note has no saved position.')
-  await openLocation(home, destination, async (file) => {
+  await revealLocation(choice, destination)
+})
+action('openPassage', async (lib, id, target) => {
+  const choice = paperpane()
+  if (!choice) throw Error('Install PaperPane to open this passage at its source.')
+  await revealLocation(choice, await passageDestination(lib, id, target))
+})
+async function revealLocation(choice, destination) {
+  await openLocation(home, destination, launchReader(choice))
+}
+function launchReader(choice = paperpane()) {
+  if (!choice) throw Error('Install PaperPane to use this action.')
+  return async (file) => {
     if (testing) return send('opened', { file, choice })
     if (linux) return linux.openReader(choice, file)
     await exec('/usr/bin/open', ['-a', choice, file])
-  })
-})
+  }
+}
 action('saveNote', async (lib, ...args) => ({ ...(await lib.saveNote(...args)), state: state() }))
 action('add', async (lib, values, token, pdf, clip, destination, ticket) => {
   if (destination && lib.root !== destination) {
@@ -673,6 +685,8 @@ function createWindow() {
       : { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 19, y: 20 } }),
     backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#29232f' : '#faf9fb',
     webPreferences: {
+      // Hidden integration windows need the same rendering cadence as a visible reader.
+      backgroundThrottling: !testing,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -827,6 +841,7 @@ async function runTest() {
 }
 app.whenReady().then(async () => {
   if (!primary) return
+  void pruneLocations(home).catch(() => {})
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(linux ? [] : [{ role: 'appMenu' }]),
