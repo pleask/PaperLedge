@@ -1,0 +1,106 @@
+/* Scoped to the library's offline search dialog. */
+.ft-dialog {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  --ft-inset: 23px;
+}
+.ft-form {
+  padding: 18px var(--ft-inset) 14px;
+}
+.ft-form > .line:first-child button {
+  min-width: 90px;
+}
+.ft-settings {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.ft-settings label {
+  gap: 7px;
+  cursor: pointer;
+}
+.ft-settings input {
+  margin: 0;
+}
+.ft-settings select {
+  width: auto;
+  padding: 3px 6px;
+}
+.ft-status {
+  font-size: 12px;
+  min-height: 38px;
+  color: var(--muted);
+  background: var(--side);
+  padding: 4px var(--ft-inset);
+  border-block: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.ft-results {
+  padding: 0 var(--ft-inset);
+  overflow: auto;
+}
+.ft-results ul {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.ft-match {
+  padding: 13px 0;
+}
+.ft-match + .ft-match {
+  border-top: 1px solid var(--line);
+}
+.ft-match .ft-title {
+  flex-shrink: 1;
+  justify-content: flex-start;
+  font-weight: 610;
+}
+.ft-title:hover {
+  color: var(--purple);
+  text-decoration: underline;
+}
+.ft-title svg {
+  color: var(--purple);
+}
+.ft-match small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ft-match p {
+  margin-top: 7px;
+  user-select: text;
+}
+.ft-match mark {
+  background: var(--tint);
+  color: var(--fg);
+  border-radius: 2px;
+  font-weight: 590;
+}
+.ft-issues,
+.ft-results > .hint {
+  font-size: 12px;
+  margin: 10px 0;
+}
+.ft-issues summary {
+  color: var(--bad);
+}
+.ft-issues p {
+  margin-top: 5px;
+}
+.ft-local {
+  flex-shrink: 0;
+  background: var(--side);
+  color: var(--muted);
+  padding: 12px var(--ft-inset) 15px;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+.ft-local span.line {
+  min-width: 0;
+  color: var(--fg);
+  font-weight: 530;
+}
+.ft-local p {
+  margin-top: 4px;
+}

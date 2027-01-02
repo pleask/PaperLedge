@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 const names = [
-  'start pop checkLibrary stopCheck',
+  'start pop checkLibrary stopCheck fullText',
   'zotero stopZotero folder select forget',
   'profile reader readerLinks origin file lookup extension',
   'account model cancel refresh',
@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('shelf', {
       ![
         'incoming',
         'checkProgress',
+        'fullTextProgress',
         'zoteroProgress',
         'shortcut',
         'progress',

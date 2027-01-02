@@ -34,6 +34,10 @@ The regular build also prepares `dist/Chrome/`. To build just the Chrome extensi
 
 The apps share a light and dark palette in `src/elvet.css`. Keep the two copies identical. The tests compare them when the reader checkout is available and check text and focus contrast in both modes.
 
+### Offline search
+
+[Full text](full-text.md) uses [a separate worker](../desktop/full-text-worker.cjs) and a per-library [SQLite FTS index](../desktop/full-text-index.cjs). [Attachment extraction](../desktop/full-text-input.cjs) uses Poppler on Linux or PDFKit on macOS. Optional OCR uses Tesseract or Apple Vision. Run `npm run test:full-text` after building to exercise search, opening matches and clearing the index.
+
 ### Note locations
 
 [PaperLedge](../desktop/locations.cjs) validates a clicked location against the current entry and opens its attachment in PaperPane. It leaves a short-lived hint in the private application support directory, keyed by a hash of the absolute path. The hint contains a document digest, a zero-based page and, for annotations, an identifier. It contains no file path or note text. PaperPane only consumes the hint when opening the matching file and checks the digest before navigating. The link cannot grant access to an arbitrary file.
@@ -110,7 +114,7 @@ sudo apt install "./release/$version/paperledge_${version}_${arch}.deb"
 paperledge
 ```
 
-[Packaging](../tools/package.mjs) verifies the Electron archive and pinned Codex executables, bundles the main process and Zotero worker, then uses [dpkg-deb](../tools/debian.mjs) to produce a local installer without root privileges. Installing through apt sets up Electron’s sandbox helper, dependencies, application menu entry, `.shelfclip` file type and `elvet-paperledge:` link handler. On desktops that prompt for a default application, choose PaperLedge for these clips. No PDF default is changed.
+[Packaging](../tools/package.mjs) verifies the Electron archive and pinned Codex executables, bundles the main process, Zotero worker and full-text worker, then uses [dpkg-deb](../tools/debian.mjs) to produce a local installer without root privileges. Installing through apt sets up Electron’s sandbox helper, dependencies, application menu entry, `.shelfclip` file type and `elvet-paperledge:` link handler. On desktops that prompt for a default application, choose PaperLedge for these clips. No PDF default is changed.
 
 The executable is `/usr/bin/paperledge`. The [Chrome extension](chrome.md) is in `/opt/PaperLedge/resources/Chrome`. Preferences and the app’s separate ChatGPT profile live under `$XDG_CONFIG_HOME/PaperLedge` (normally `~/.config/PaperLedge`). PaperLedge detects PaperPane in `/usr/bin`, `/opt/PaperPane`, `/usr/local/bin` or `~/.local/bin`. Install both apps to open offline snapshots and share annotations. PDF files can also open in the system default reader.
 
@@ -126,6 +130,6 @@ codesign --verify --deep --strict "$bundle"
 "$bundle/Contents/MacOS/PaperLedge" --shelf-self-test
 ```
 
-[Packaging](../tools/package.mjs) bundles the main process and Zotero worker, embeds the Safari extension and copies the runtime helpers and notices. The [helper installer](../tools/codex-runtime.mjs) checks for matching local binaries before downloading the pinned package. It verifies the archive checksum on download and checks each helper’s hash and signing identity. The hidden smoke test exercises the packaged app with a disposable profile, including local suggestions, clip review and Zotero preview.
+[Packaging](../tools/package.mjs) bundles the main process, Zotero worker and full-text worker, embeds the Safari extension and copies the runtime helpers and notices. The [helper installer](../tools/codex-runtime.mjs) checks for matching local binaries before downloading the pinned package. It verifies the archive checksum on download and checks each helper’s hash and signing identity. The hidden smoke test exercises the packaged app with a disposable profile, including local suggestions, clip review and Zotero preview.
 
 The build uses ad hoc signatures. A successful `codesign` check verifies the bundle’s integrity without establishing a publisher identity or notarising the app. For a Developer ID release, follow Apple’s guidance on [distributing the Safari extension](https://developer.apple.com/documentation/safariservices/distributing-your-safari-web-extension) and [notarising macOS software](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/).

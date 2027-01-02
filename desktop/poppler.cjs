@@ -50,7 +50,7 @@ function openingLines(xml) {
 // Match the PDFKit helper's page numbers, size limits and read-only interface.
 // Always use absolute paths and separate arguments. Never write a sidecar PDF
 // conversion to the (potentially shared) library.
-async function extract(file, limit, signal) {
+async function extract(file, limit, signal, first = 0) {
   const path = resolve(file)
   const timeout = AbortSignal.timeout(16000)
   const options = {
@@ -63,16 +63,29 @@ async function extract(file, limit, signal) {
   const count = Number([...info.matchAll(/^Pages:[ \t]*(\d+)$/gm)].at(-1)?.[1])
   if (!Number.isSafeInteger(count) || count < 1) throw Error('Could not read the PDF page count.')
   const read = async (last, ...flags) => {
-    const args = ['-enc', 'UTF-8', '-eol', 'unix', '-cropbox', '-l', String(last), ...flags, path, '-']
+    const args = [
+      '-enc',
+      'UTF-8',
+      '-eol',
+      'unix',
+      '-cropbox',
+      '-f',
+      String(first + 1),
+      '-l',
+      String(last),
+      ...flags,
+      path,
+      '-',
+    ]
     return (await run('/usr/bin/pdftotext', args, options)).stdout
   }
-  const last = Math.min(limit, count)
+  const last = Math.min(first + limit, count)
   const text = await read(last)
   const pages = []
   let budget = 1500000
   // Poppler emits a form feed even for a blank page. Keep those pages so
   // citations in an answer continue to point to the correct page.
-  for (const raw of text.split('\f', last)) {
+  for (const raw of text.split('\f', last - first)) {
     const page = raw.slice(0, Math.min(budget, 30000)).trim()
     pages.push(page)
     budget -= page.length
@@ -83,7 +96,7 @@ async function extract(file, limit, signal) {
     author: info.match(/^Author:[ \t]*(.*)$/m)?.[1] || '',
     count,
     pages,
-    ...(limit <= 2 ? openingLines(await read(1, '-bbox-layout')) : { opening: [] }),
+    ...(limit <= 2 && !first ? openingLines(await read(1, '-bbox-layout')) : { opening: [] }),
   }
 }
 
