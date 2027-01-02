@@ -154,15 +154,16 @@ try {
   await ask('Please fix this title')
   await title.filter({ hasText: corrected }).waitFor()
   await click('Collapse chat')
-  // Suggestions can find papers outside the current folder without changing it.
-  const suggestions = page.getByRole('listbox')
+  // The local filter stays inside the folder. Chat can still find a
+  // contributor's references outside this folder.
+  const local = page.getByRole('searchbox', { name: 'Search library' })
   await bar.fill('outside')
-  await suggestions.getByRole('option').filter({ hasText: 'Outside this project' }).waitFor()
-  assert.equal(await rows.count(), 1)
-  assert.equal(await title.innerText(), corrected)
-  await bar.press('Escape')
-  await suggestions.waitFor({ state: 'hidden' })
+  await local.fill('outside')
+  await page.getByText('No matches', { exact: true }).waitFor()
+  assert.equal(await rows.count(), 0)
+  await local.press('Escape')
   assert.equal(await bar.inputValue(), 'outside')
+  await title.filter({ hasText: corrected }).waitFor()
   assert.equal(await rows.count(), 1)
   await bar.fill('')
   await click('Collapse Policy')
@@ -196,7 +197,7 @@ try {
   assert.equal(await rows.count(), 5)
   assert.equal(errors.length, 0)
   console.log(
-    'Verified nested folders, local note preview, per-file app choice, automatic title recovery, undo, library suggestions and contributor follow-ups.',
+    'Verified nested folders, local note preview, per-file app choice, automatic title recovery, undo, local filters and contributor follow-ups.',
   )
 } finally {
   await instance.close()

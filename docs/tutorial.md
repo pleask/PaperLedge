@@ -8,8 +8,8 @@ The screenshots use a fictional group library called **Night sky**. To follow al
 
 ## Find the comment
 
-1. Press **Ctrl+F** on Linux or **⌘F** on Mac. If you remember an author’s surname, try typing it and clicking a suggestion. The rest of the list stays in place.
-2. To search by the person who wrote the comment, type `Find papers Robin commented on` and press **Enter**. In this example, two papers match.
+1. Press **Ctrl+F** on Linux or **⌘F** on Mac. Try typing an author’s surname to filter the list. Press **Escape** to clear the filter.
+2. Press **Ctrl+J** or **⌘J** for chat. To search by the person who wrote the comment, type `Find papers Robin commented on` and press **Enter**. In this example, two papers match.
 3. Hover over the notebook icon on _Measuring the Evening Sky_. The preview shows Robin’s question, “Did they account for moonlight?”
 
 <p align="center">

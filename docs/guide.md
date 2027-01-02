@@ -50,23 +50,25 @@ Existing entries keep their PaperLedge edits, notes and folder assignments. Late
 
 ## Search and ask questions
 
-Press **⌘F** or **⌘J** to focus the bar at the bottom. Type part of a title or a surname for up to five suggestions, without changing the main list. Suggestions run locally and also match tags, years, abstracts, identifiers and words in saved links. For an address ending in `shorebird-survey-methods`, try `shorebird survey`.
+### Filter saved references
 
-| To do this                             | Use                                                                   |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| View a suggested reference             | Click it, or select it with **↑** or **↓** and press **Enter**.       |
-| Send a request to PaperLedge           | Press **Enter** with no suggestion selected, or click the send arrow. |
-| Dismiss suggestions and keep the draft | Press **Escape**.                                                     |
-| Start a new line in the draft          | Press **Shift+Enter**.                                                |
-| Return to the full library             | Click **All references**.                                             |
+Press **Ctrl+F** on Linux or **⌘F** on Mac. Type in the top search box to narrow the list as you type. Titles, authors, tags, years, abstracts, identifiers and words in saved links are searchable. For a link ending in `shorebird-survey-methods`, try `shorebird survey`. This filter runs locally, including when you’re signed in.
 
-A library search shows its results in the main list. To search one folder, select it, then click **+** in the bottom bar and choose **Look in → Current results**. In **Automatic** mode a new search looks across the active library, while follow-up questions can use the current results.
+Select a folder or tag first to search within it. **Enter** or **↓** moves to the first match, **↑** to the last. **Escape** clears the text. A separate results chip from a chat search has its own clear button. Click **All references** to start over. The filter leaves your chat draft alone.
 
 ### Search the library or look online
 
-- **Search saved references.** Send `Find shorebird survey` to search your library. ChatGPT can interpret descriptions when you’re signed in. To keep this search on your computer, choose a suggestion directly or search while signed out.
-- **Look online.** If there’s no close match, click **Search online** when it appears, or press **Tab** then **Enter**. You can also send `Find online shorebird survey methods`. Scholarly catalogues work while signed out. Sign in with ChatGPT to search the wider web. Where available, use **Preview** or click the source domain to check the article.
-- **Add a reference.** Send a DOI, arXiv ID, public HTTPS link or a title such as `Add Counting Shorebirds in Estuaries`. Check the match and destination before choosing **Add with PDF** or **Add to library**. Use **Review** to edit the details first. Searching alone doesn’t save anything.
+Press **Ctrl+J** or **⌘J** to focus chat. **Enter** sends your message and **Shift+Enter** starts a new line. With ChatGPT connected, ask a question in your own words. PaperLedge can refine a search, read saved text, consult public sources, and cite both kinds of evidence in one answer.
+
+- Ask `What’s the link for Attention Is All You Need?`. Open the link in your browser or choose **Copy**. A **Library** label indicates a saved address or DOI. A **Web** label indicates an online source. PaperLedge checks the page behind a search result. It can miss sites that block access, use sign-in or offer only a PDF.
+- Try `Compare this paper with recent studies on estuary bird counts`. Expand a numbered passage or **Source excerpt** to check the answer. You can follow up with `What month did the survey cover?` or `What’s the link for the second paper?`.
+- If the topic is only in your library, chat can suggest keywords. Choose **Use in a draft** to check or edit the words before you send them. A suggestion on its own does not start a search.
+- Include up to three public page links, DOIs or arXiv IDs in a question to compare sources. A list of links on its own opens the import flow.
+- To search one folder, select it. Questions use the current results in **Automatic** scope. New find requests can search across the active library. Use **+ → Look in** to restrict the library records available to the assistant.
+- To stop new public lookups, turn off **+ → Allow web research**. PaperLedge remembers the setting on this computer. The connected model still receives the question and relevant context. Use the top box for a fully local search.
+- A search leaves the library files alone. Choose **Review & add** on a new source to inspect it before saving. For direct imports, paste a DOI, arXiv ID or public HTTPS link, or send `Add Counting Shorebirds in Estuaries`. Check the match and destination before choosing **Add with PDF** or **Add to library**.
+
+Signed out, you can still use the local filter and contributor searches. For public catalogue results, send `Find online shorebird survey methods`. Wider web search and answers with citations require sign-in.
 
 ### Find a collaborator's work
 
@@ -155,8 +157,8 @@ To remove a folder from the sidebar, open **Settings → Connected folders → D
 
 ## What leaves your computer
 
-- **Local work.** Previewing suggestions, importing from Zotero, checking a library and reading a local PDF's details run locally. A synced folder still follows your storage provider's settings.
-- **Online lookups.** Online searches by title can send your query to OpenAlex or Crossref. When you’re signed in, `Add` can search the web for articles such as blog posts and reports or when a catalogue has no close match. The web search receives the query without your library, notes or chat history. Leave private details out of it. PaperLedge contacts websites to check results or open links you supply. A single-reference repair can look up a DOI or arXiv ID. If an entry lacks a readable local copy, **Fix** can fetch its public source link. Group title repairs run locally.
+- **Local work.** Filtering with the top box, importing from Zotero, checking a library and reading a local PDF's details run locally. A synced folder still follows your storage provider's settings.
+- **Online lookups.** Web research is on by default. After you send a message, the assistant can use words from that message for live web search and OpenAlex or Crossref. The public search helper receives a query separately from your library, notes and chat history. Keep private details out of search terms. To look up a saved paper online, include its public title in your question. PaperLedge contacts sites to check results and read public links you supply. Explicit imports by title can use ChatGPT to identify a publication before a catalogue lookup. A single-reference repair can look up a DOI or arXiv ID. If an entry lacks a readable local copy, **Fix** can fetch its public source link. Group title repairs run locally.
 - **ChatGPT.** Signed-in requests can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. ChatGPT may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** while signed in, PaperLedge can send the opening text of the selected PDF or webpage (up to 1,600 characters), its byline and the source domain. Fix excludes your notes and conversation.
 
 Only use online features with material you have permission to share. PaperLedge keeps up to 20 exchanges in memory and can use the last five for follow-ups. **New chat** clears the conversation in the app.
