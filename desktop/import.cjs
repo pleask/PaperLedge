@@ -1,57 +1,39 @@
 'use strict'
 const https = require('node:https')
 const dns = require('node:dns').promises
-const net = require('node:net')
+const { publicURL: address, publicAddress } = require('./public-policy.cjs')
 const { maxCapture, maxEnvelope } = require('./archive.cjs')
 const { parse } = require('parse5')
 const { describePage } = require('../safari/metadata.js')
 const { webURL, doi, clean, pdfCheck } = require('./library.cjs')
-const disallowed = new net.BlockList()
-for (const [addr, bits] of [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.0.0.0', 24],
-  ['192.0.2.0', 24],
-  ['192.168.0.0', 16],
-  ['192.88.99.0', 24],
-  ['198.18.0.0', 15],
-  ['198.51.100.0', 24],
-  ['203.0.113.0', 24],
-  ['224.0.0.0', 3],
-])
-  disallowed.addSubnet(addr, bits)
 function publicURL(value) {
-  const link = webURL(value)
-  if (!link) throw Error('Enter a DOI, arXiv ID or web address.')
-  const u = new URL(link)
-  if (
-    u.protocol !== 'https:' ||
-    u.port ||
-    !u.hostname.includes('.') ||
-    net.isIP(u.hostname) ||
-    u.hostname.startsWith('[') ||
-    /\.(local|internal|localhost)\.?$/i.test(u.hostname)
-  )
-    throw Error('Use a public HTTPS address or attach a file from disk.')
-  return u
+  const link = address(value)
+  if (!link) throw Error('Use a public HTTPS address or attach a file from disk.')
+  return new URL(link)
 }
-async function download(value, limit = 4000000, signal = AbortSignal.timeout(22000), redirects = 0) {
+async function download(
+  value,
+  limit = 4000000,
+  signal = AbortSignal.timeout(22000),
+  redirects = 0,
+  validate,
+) {
+  if (validate && !validate(value)) throw Error('Unsupported public source.')
   const u = publicURL(value)
-  const found = await dns.lookup(u.hostname, { family: 4 })
-  if (disallowed.check(found.address)) throw Error('Private network downloads are disabled.')
+  signal.throwIfAborted()
+  const answers = await dns.lookup(u.hostname, { all: true })
+  const found = answers.find(publicAddress)
+  if (!found) throw Error('Private network downloads are disabled.')
   signal.throwIfAborted()
   const res = await new Promise((resolve, reject) => {
     const req = https.get(
       u,
       {
         agent: false,
-        family: 4,
+        family: found.family,
+        rejectUnauthorized: true,
         signal,
-        lookup: (_host, _opts, cb) => cb(null, found.address, 4),
+        lookup: (_host, _opts, cb) => cb(null, found.address, found.family),
         headers: {
           'Accept-Encoding': 'identity',
           'User-Agent': 'PaperLedge/0.5 (research library)',
@@ -64,7 +46,7 @@ async function download(value, limit = 4000000, signal = AbortSignal.timeout(220
   })
   if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 5) {
     res.destroy()
-    return download(new URL(res.headers.location, u).href, limit, signal, redirects + 1)
+    return download(new URL(res.headers.location, u).href, limit, signal, redirects + 1, validate)
   }
   if (res.statusCode !== 200) {
     res.destroy()
@@ -80,11 +62,25 @@ async function download(value, limit = 4000000, signal = AbortSignal.timeout(220
       throw Error('The download was too large. Choose a local PDF or save just the reference.')
     parts.push(b)
   }
-  return { data: Buffer.concat(parts), url: u.href }
+  return {
+    data: Buffer.concat(parts),
+    url: u.href,
+    contentType: res.headers['content-type']?.split(';')[0].trim().toLowerCase(),
+  }
 }
 async function fetchPDF(value, get = download) {
-  const { data } = await get(value, 200 * 1024 * 1024, AbortSignal.timeout(90000))
+  const { data, contentType } = await get(value, 200 * 1024 * 1024, AbortSignal.timeout(90000))
   try {
+    if (
+      contentType &&
+      ![
+        'application/pdf',
+        'application/octet-stream',
+        'binary/octet-stream',
+        'application/x-pdf',
+      ].includes(contentType)
+    )
+      throw Error('Unexpected type')
     pdfCheck(data)
   } catch {
     throw Error(
@@ -127,7 +123,7 @@ function identifier(value) {
   const d = doi(s)
   if (d) return { doi: d, url: 'https://doi.org/' + d }
   const id = s.match(
-    /^(?:(?:https?:\/\/(?:(?:www|export)\.)?arxiv\.org\/(?:abs|pdf)\/)|arxiv:\s*)?((?:\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})(?:v\d+)?)(?:\.pdf)?(?:[?#].*)?$/i,
+    /^(?:(?:https?:\/\/(?:(?:www|export)\.)?arxiv\.org\/(?:abs|pdf)\/)|arxiv:\s*)?((?:\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}|[a-z.-]+\/\d{7})(?:v\d+)?)(?:\.pdf)?(?:[?#].*)?$/i,
   )?.[1]
   if (id) return { url: 'https://arxiv.org/abs/' + id, pdf: 'https://arxiv.org/pdf/' + id }
   return { url: publicURL(s).href }

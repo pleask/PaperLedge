@@ -5,7 +5,7 @@ const { rankedMatches } = require('./search.cjs')
 const { findWebPages } = require('./web-discovery.cjs')
 
 const referencePattern =
-  /https?:\/\/[^\s<>"‘’“”]+|(?:doi:\s*)?10\.\d{4,9}\/[^\s<>"‘’“”]+|(?:arxiv:\s*)?(?:\b\d{4}\.\d{4,5}(?:v\d+)?\b|\b[a-z-]+(?:\.[a-z]+)?\/\d{7}(?:v\d+)?)/gi
+  /https?:\/\/[^\s<>"‘’“”]+|(?:doi:\s*)?10\.\d{4,9}\/[^\s<>"‘’“”]+|(?:arxiv:\s*)?(?:\b\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}(?:v\d+)?\b|\b[a-z-]+(?:\.[a-z]+)?\/\d{7}(?:v\d+)?)/gi
 // A bare URL or a list of identifiers is an import. A URL followed by a
 // question is reading material for chat, even if it starts the message.
 function referenceList(text) {
@@ -15,7 +15,12 @@ function referenceList(text) {
   return /^(?:and )*(?:tag(?:ged)?\b.*|under (?:the )?tag\b.*|and)?$/i.test(rest)
 }
 function links(text) {
-  const tokens = text.match(referencePattern) || []
+  // A decimal inside a sentence is not an identifier. A prefix, URL or
+  // standalone list gives an unambiguous import context.
+  const explicit = referenceList(text.replace(/^\/?(?:add|import)\s+/i, ''))
+  const tokens = (text.match(referencePattern) || []).filter(
+    (t) => explicit || !/^\d{4}\.\d{4,5}(?:v\d+)?$/i.test(t),
+  )
   return [
     ...new Set(
       tokens
@@ -94,7 +99,7 @@ function crossref(d) {
     provider: 'Crossref',
   }
 }
-async function findTitle(query, get, signal, report) {
+async function findTitle(query, get, signal, report, { research = false } = {}) {
   const q = encodeURIComponent(query)
   const endpoints = [
     [
@@ -116,6 +121,9 @@ async function findTitle(query, get, signal, report) {
       const { data } = await get(url, 6000000, AbortSignal.any([signal, AbortSignal.timeout(10000)]))
       const list = decode(JSON.parse(data.toString())).filter((r) => r.title && r.url)
       ok = true
+      // In research, give the reader the actual catalogue hits, including
+      // paraphrases. The stricter matcher is for a direct import.
+      if (research && list.length) return list
       // Providers can return several unrelated hits for a very specific
       // request. Require title or bibliographic support, not abstract mentions.
       const matches = rankedMatches(
@@ -198,6 +206,7 @@ async function discover({
         candidates.push({
           ...item,
           pdf: allowedPDF(item.pdf),
+          publicRecord: !item.clip && !item.token,
           tags,
           existing: existing?.id,
           hasPDF: !!existing?.pdfs?.length,

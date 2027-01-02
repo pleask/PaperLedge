@@ -92,7 +92,8 @@ test('a live lookup uses the typed public title only and previews verified HTML 
   }
   const result = await request('', {
     request: {
-      text: 'Add ' + short + ' and tag it Internal',
+      text: short + ' and tag it Internal',
+      mode: 'web',
       selected: 'private',
       notes: true,
       history: [{ user: 'private detail' }],
@@ -130,7 +131,7 @@ test('a live lookup uses the typed public title only and previews verified HTML 
 test('weak catalogue hits fall through to the web with the original user terms', async () => {
   const inputs = [],
     requests = []
-  const result = await request('Add METR Anthropic monitoring systems', {
+  const result = await request('/add METR Anthropic monitoring systems', {
     agent: { request: async () => ({ lookups: [short] }) },
     webRequest: async (options) => {
       inputs.push(JSON.parse(options.prompt.split('\n').at(-1)).query)
@@ -214,7 +215,8 @@ test('cancelling a web lookup prevents further page or catalogue requests', asyn
   const stop = new AbortController()
   const requests = []
   await assert.rejects(
-    request('Search online for ' + short, {
+    request('', {
+      request: { text: short, mode: 'web' },
       signal: stop.signal,
       webRequest: async (options) => {
         stop.abort()
@@ -237,6 +239,7 @@ test('comment and annotation requests only open local drafts', async () => {
   ]) {
     const text = phrase + 'Internal draft'
     const response = await request(text, {
+      agent: null,
       request: { text, selected: 'ref' },
       lib: { items: [{ id: 'ref', title: 'An example' }] },
     })
@@ -249,11 +252,15 @@ test('comment and annotation requests only open local drafts', async () => {
 test('folder and tag editing requests stay out of publication discovery', async () => {
   for (const text of ['Add tag: Private', 'Hey will you please add a tag: Private']) {
     const response = await request('', {
+      agent: null,
       request: { text, selected: 'ref' },
       lib: { items: [{ id: 'ref', title: 'Example' }] },
     })
     assert.equal(response.kind, 'tag')
     assert.deepEqual(response.tags, ['Private'])
   }
-  await assert.rejects(request('Add a folder for confidential projects'), /Open a library folder/)
+  await assert.rejects(
+    request('Add a folder for confidential projects', { agent: null }),
+    /Open a library folder/,
+  )
 })

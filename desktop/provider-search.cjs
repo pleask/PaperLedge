@@ -1,4 +1,5 @@
 'use strict'
+const { publicURL } = require('./public-policy.cjs')
 
 // Only the public string prepared by the relevant search handler can leave
 // for search. Never infer a query from the model prompt, library or history.
@@ -35,13 +36,9 @@ async function search(profile, secrets, options, exchange) {
     if (typeof row?.url !== 'string' || row.url.length > 1800) continue
     const leaked = (s) => secrets.searchKey && typeof s === 'string' && s.includes(secrets.searchKey)
     if ([row.url, row.title, row.description, row.content].some(leaked)) continue
-    let link
-    try {
-      link = new URL(row.url)
-    } catch {
-      continue
-    }
-    if (link.protocol !== 'https:' || link.username || link.password) continue
+    const safe = publicURL(row.url)
+    if (!safe) continue
+    const link = new URL(safe)
     const host = link.hostname.replace(/^www\./, '')
     if (domains.length && !domains.includes(host) && !domains.includes(link.hostname)) continue
     const clean = (s, max) =>

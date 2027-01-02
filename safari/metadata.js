@@ -73,7 +73,7 @@ function describePage({
         'dc.date',
         'dc.date.issued',
       ) || trim(ld.datePublished)
-    ).match(/\b(?:1[4-9]|20)\d\d\b/)?.[0] || ''
+    ).match(/\b[1-9]\d{2,3}\b/)?.[0] || ''
   return {
     title: trim(
       get('citation_title', 'og:title', 'dc.title') || ld.headline || ld.name || title || source,

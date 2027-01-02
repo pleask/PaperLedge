@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCapture, lookup, fetchPDF, identifier, publicURL, htmlPage } from '../desktop/import.cjs'
+import https from 'node:https'
+import { promises as dns } from 'node:dns'
+import { Readable } from 'node:stream'
+import { EventEmitter } from 'node:events'
+import {
+  parseCapture,
+  lookup,
+  fetchPDF,
+  identifier,
+  publicURL,
+  htmlPage,
+  download,
+} from '../desktop/import.cjs'
 import { describePage } from '../safari/metadata.js'
 test('DOI, modern and old arXiv identifiers and URLs', () => {
   assert.equal(identifier('doi:10.1200/x').doi, '10.1200/x')
@@ -83,4 +95,60 @@ test('DOI import normalises downloadable links and authors', async () => {
   }))
   assert.equal(it.author, 'Asha Rao')
   assert.equal(it.pdf, 'https://example.org/1.pdf')
+})
+
+test('historical publication dates survive capture, and a decimal is not a preprint', () => {
+  const entry = htmlPage(
+    '<title>Poèmes et chansons</title><meta name="dc.date.issued" content="1284">',
+    'https://catalogue.example/one',
+  )
+  assert.equal(entry.year, '1284')
+  assert.throws(() => identifier('1234.5678'))
+})
+
+test('redirects must resolve publicly on every hop and use the exact checked addresses', async (t) => {
+  const connected = []
+  const resolutions = []
+  let destination = 'https://collections.example/paper?utm_campaign=tracking'
+  t.mock.method(dns, 'lookup', async (host) => {
+    resolutions.push(host)
+    const internal = { address: '127.0.0.1', family: 4 }
+    return host === 'alias.example' ? [internal] : [internal, { address: '93.184.216.34', family: 4 }]
+  })
+  t.mock.method(https, 'get', (url, opts, done) => {
+    assert.equal(opts.agent, false)
+    assert.equal(opts.rejectUnauthorized, true)
+    assert.ok(!Object.keys(opts.headers).some((key) => /cookie|authorization|referer/i.test(key)))
+    opts.lookup(url.hostname, {}, (err, address, family) => {
+      assert.ifError(err)
+      connected.push([url.href, address, family])
+    })
+    const response = Readable.from([Buffer.from('Public page')])
+    const redirect = url.hostname === 'author.example'
+    response.statusCode = redirect ? 302 : 200
+    response.headers = redirect
+      ? { location: destination }
+      : { 'content-type': 'text/html; charset=utf-8' }
+    queueMicrotask(() => done(response))
+    return new EventEmitter()
+  })
+  const start = 'https://author.example/paper'
+  const result = await download(start)
+  assert.equal(result.contentType, 'text/html')
+  assert.deepEqual(connected, [
+    [start, '93.184.216.34', 4],
+    ['https://collections.example/paper', '93.184.216.34', 4],
+  ])
+  destination = 'https://alias.example/item'
+  await assert.rejects(download(start), /Private network/)
+  for (const unsafe of [
+    'http://collections.example/paper',
+    'https://user@catalogue.example/paper',
+    'https://catalogue.example/paper?token=short',
+  ]) {
+    destination = unsafe
+    await assert.rejects(download(start), /public HTTPS/)
+  }
+  assert.equal(connected.length, 6)
+  assert.equal(resolutions.includes('catalogue.example'), false)
 })
