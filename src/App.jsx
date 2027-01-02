@@ -141,7 +141,7 @@ function App() {
     select(result.ids[0] || '')
     order('recent')
   }
-  function navigate(id, open = false) {
+  function navigate(id, open = false, inNotes = false) {
     const item = all.find((i) => i.id === id)
     if (!item) {
       notify('This reference is no longer available.')
@@ -154,6 +154,7 @@ function App() {
       setDirty(false)
       tab('Details')
     }
+    if (inNotes) tab('Notes')
     if (open && (item.pdfs.length || item.snapshots.length || item.url || item.doi)) openItem(item)
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' }))
     return true
