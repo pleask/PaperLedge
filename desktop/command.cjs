@@ -189,7 +189,16 @@ async function command({ lib, request, agent, report, signal, extract, get, webR
     )
       return { kind: 'manual' }
     const plan = await planAddition(target, agent, report, signal, kind === 'web')
-    return discover({ ...plan, list: all, report, signal, get, signedIn: !!agent, webRequest })
+    return discover({
+      ...plan,
+      list: all,
+      report,
+      signal,
+      get,
+      signedIn: !!agent,
+      allowWeb: agent?.webSearch !== false,
+      webRequest,
+    })
   }
   if (!lib) return { kind: 'connect' }
   const includeNotes = request.notes === true

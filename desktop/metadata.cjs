@@ -213,6 +213,9 @@ async function metadataProposal(
       signal ? AbortSignal.any([signal, AbortSignal.timeout(16000)]) : AbortSignal.timeout(16000),
     )
   const id = catalogueId(item)
+  // Reading a local title page does not grant permission to contact its publisher.
+  const online = agent?.online !== false
+  const label = agent?.label || 'ChatGPT'
   let pdf, page, archive, catalogue
   signal?.throwIfAborted()
   if (item.pdfs?.length && lib.readPage) {
@@ -232,7 +235,7 @@ async function metadataProposal(
     }
   }
   // A record with an identifier can be checked without sending search text.
-  if (id && (consult || dirty || !item.author || !item.year || !item.journal)) {
+  if (online && id && (consult || dirty || !item.author || !item.year || !item.journal)) {
     report('Checking the publication identifier…')
     try {
       catalogue = await lookup(id, fetch, { requireDoi: consult || knownPlaceholder })
@@ -240,7 +243,17 @@ async function metadataProposal(
       signal?.throwIfAborted()
       issue('I couldn’t verify this reference in the catalogue. Check the DOI or try again.')
     }
-  } else if (request.fixMetadata && !pdf && !archive && !id && item.url && !item.pdfs?.length) {
+  } else if (!online && !pdf && !archive && (id || item.url)) {
+    issue('Online lookups are off for this model. Attach the paper to check its first page.')
+  } else if (
+    online &&
+    request.fixMetadata &&
+    !pdf &&
+    !archive &&
+    !id &&
+    item.url &&
+    !item.pdfs?.length
+  ) {
     report('Reading the original source…')
     try {
       ;({ pdf, page } = (await fromLink(lib, item.url, fetch, signal)) || {})
@@ -263,7 +276,7 @@ async function metadataProposal(
   const currentTitle = /[\\/?#]/.test(item.title) ? '' : clean(item.title, 700)
   let answer
   if (consult && (header || record?.title)) {
-    report('Checking the title, authors and publication details with ChatGPT…')
+    report('Checking the title, authors and publication details with ' + label + '…')
     try {
       answer = await readCredits(
         agent,
@@ -272,7 +285,7 @@ async function metadataProposal(
       )
     } catch {
       signal?.throwIfAborted()
-      issue('ChatGPT couldn’t check the credits. Try again or edit this reference by hand.')
+      issue('Couldn’t check the credits with ' + label + '. Try again or edit this reference by hand.')
     }
     signal?.throwIfAborted()
   }
@@ -345,6 +358,6 @@ async function metadataProposal(
   const assisted =
     sameTitle(answer?.title, fields.title || item.title) ||
     Object.entries(checked).some(([key, value]) => value === fields[key])
-  return { fields, source: [...sources].join(' + ') + (assisted ? ' with ChatGPT' : '') }
+  return { fields, source: [...sources].join(' + ') + (assisted ? ' with ' + label : '') }
 }
 module.exports = { metadataProposal }

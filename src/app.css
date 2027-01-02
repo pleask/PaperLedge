@@ -1219,6 +1219,22 @@ dialog::backdrop {
   font-size: 12px;
   font-weight: 550;
 }
+.model-picker > span {
+  max-width: 110px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.model-picker > svg {
+  flex: none;
+}
+dialog > .providers {
+  padding: 0 23px 20px;
+  overflow: auto;
+}
+dialog > .providers > * {
+  flex-shrink: 0;
+}
 .model-picker:hover,
 .model-picker:focus-within {
   background: var(--active);

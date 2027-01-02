@@ -4,7 +4,7 @@ const names = [
   'fromReader citedBy',
   'zotero stopZotero folder select forget',
   'profile reader readerLinks origin file lookup extension',
-  'account model cancel refresh',
+  'account model providers cancel refresh',
   'readingHistory resumeReading readingReason',
   'notes noteLink openPassage saveNote',
   'add edit undoRepair attach',

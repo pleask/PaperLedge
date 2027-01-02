@@ -1,5 +1,5 @@
 'use strict'
-const { app, BrowserWindow, dialog, shell, ipcMain, Menu } = require('electron')
+const { app, BrowserWindow, dialog, shell, ipcMain, Menu, safeStorage } = require('electron')
 const fs = require('node:fs'),
   f = fs.promises,
   path = require('node:path'),
@@ -32,7 +32,7 @@ const { readingLibrary, documentMap, discovery } = require('./reading.cjs')
 const { citedBy } = require('./cited-by.cjs')
 const reading = readingLibrary(home)
 const arrivals = new Map()
-const modelPreference = require('./models.cjs').modelPreference(home)
+const providers = require('./providers.cjs').createProviders({ home, storage: safeStorage })
 const { codexJson } = require('./rank.cjs')
 const helper = (name) =>
   app.isPackaged
@@ -143,7 +143,8 @@ function state() {
   if (library && prefs.readerLinks) void reading.publish(library).catch(() => {})
   return {
     ...prefs,
-    model: modelPreference.get(),
+    model: providers.get(),
+    providers: providers.list(),
     libraryId: library ? hash(library.root) : '',
     locations: prefs.locations.map((p) => ({
       root: p,
@@ -594,7 +595,8 @@ handler('extension', (browser) => {
     browser === 'chrome' ? path.join(root, 'Chrome') : path.join(root, 'Safari', 'manifest.json'),
   )
 })
-handler('model', (id) => modelPreference.set(id))
+handler('model', (id) => providers.set(id))
+handler('providers', (action) => providers.settings(action))
 handler('account', (action) => {
   if (['login', 'logout', 'check', 'cancel'].includes(action)) return account[action]()
 })
@@ -754,7 +756,47 @@ action('bib', async (lib, ids, write) => {
   }
   return true
 })
-handler('command', async (key, request) => {
+// The same request function handles planning, activity queries, answers,
+// publication lookup and repairs. Never put the private profile or its keys
+// in the task, a library record, IPC state, or an error.
+function assistant(model) {
+  if (!providers.external(model)) {
+    return {
+      agent:
+        account.state.status === 'signedIn'
+          ? { request: (options) => agent.request({ ...options, model }) }
+          : null,
+      webRequest: (options) => codexJson({ ...options, model }),
+    }
+  }
+  const { kind, online, search } = providers.info(model)
+  const label = {
+    anthropic: 'Claude',
+    gemini: 'Gemini',
+    openai: 'OpenAI',
+    ollama: 'Ollama',
+    compatible: 'an OpenAI-compatible model',
+  }[kind]
+  try {
+    const request = providers.bound(model)
+    return {
+      agent: { request, online, label, webSearch: online && search !== 'none' },
+      webRequest: request,
+    }
+  } catch (error) {
+    // A session key can be locked after a restart. Local actions and
+    // deliberate catalogue lookups can proceed without a model, but every
+    // attempted model call must report the original error.
+    const unavailable = () => {
+      throw error
+    }
+    return {
+      agent: { request: unavailable, online: false, label, webSearch: false },
+      webRequest: unavailable,
+    }
+  }
+}
+handler('command', async (key, request, expectedModel) => {
   if (key !== (library ? hash(library.root) : '')) throw Error('The library changed.')
   if (job) throw Error('Finish the current request first.')
   const current = new AbortController()
@@ -763,15 +805,13 @@ handler('command', async (key, request) => {
   try {
     // Keep planning, lookups and the final answer on one model, even if
     // the next command uses a different one.
-    const model = modelPreference.get()
+    const model = providers.get()
+    if (expectedModel !== undefined && model !== expectedModel)
+      throw Error('The model changed. Check the AI model menu and try again.')
     const task = {
       lib: here,
       request,
-      agent:
-        account.state.status === 'signedIn'
-          ? { request: (options) => agent.request({ ...options, model }) }
-          : null,
-      webRequest: (options) => codexJson({ ...options, model }),
+      ...assistant(model),
       signal: current.signal,
       report: (text) => {
         if (!current.signal.aborted && library === here) send('progress', text)

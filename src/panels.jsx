@@ -48,7 +48,7 @@ export function Record({
         <div className="line record-actions">
           <button
             className="text-button fix-metadata"
-            title="Fix metadata while keeping the citation key. When signed in, ChatGPT can check excerpts from the PDF’s first page or source details."
+            title="Fix metadata while keeping the citation key. Your selected model can check excerpts from the PDF’s first page or source details."
             onClick={() => fix(file, snapshot)}
             disabled={fixStatus?.kind === 'pending'}
             aria-busy={fixing}

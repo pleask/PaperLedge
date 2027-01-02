@@ -31,6 +31,7 @@ import {
   LocationDialog,
   Mark,
   Preferences,
+  ProviderDialog,
   SafariHelp,
   Spin,
 } from './forms.jsx'
@@ -73,7 +74,7 @@ function App() {
     [modal, show] = useState(null),
     [panel, tab] = useState('Details'),
     [fixStatus, setFixStatus] = useState(null),
-    [savedModel, setSavedModel] = useState(''),
+    [savedModels, setSavedModels] = useState(null),
     [pendingModel, setPendingModel] = useState(''),
     [toast, tell] = useState(''),
     [busy, wait] = useState(''),
@@ -370,17 +371,41 @@ function App() {
         {toast || 'Opening PaperLedge…'}
       </div>
     )
-  // A late library refresh can carry the model from before a successful change.
-  const activeModel = savedModel || s.model
+  // A late library refresh can predate a model change. Keep the approved
+  // profile list and selection together, independent of the open library.
+  const providers = savedModels || s.providers
+  const activeModel = providers.selected
+  function selectModels(next) {
+    setSavedModels((old) => {
+      const previous = old || s.providers
+      const external = previous.selected.startsWith('provider:')
+      const switched =
+        previous.selected !== next.selected && (external || next.selected.startsWith('provider:'))
+      return {
+        ...next,
+        codexId: external ? previous.codexId : previous.selected,
+        generation: (previous.generation || 0) + Number(switched),
+      }
+    })
+  }
   const model = {
     value: pendingModel || activeModel,
     pending: !!pendingModel,
+    providers,
+    profile: providers.profiles.find((p) => p.id === activeModel),
+    generation: providers.generation || 0,
+    open: () => guard() && show('providers'),
+    async manage(action) {
+      const next = await api('providers', action)
+      selectModels(next)
+      return next
+    },
     async change(id, report) {
       if (pendingModel || id === activeModel) return
       report?.('')
       setPendingModel(id)
       try {
-        setSavedModel(await api('model', id))
+        selectModels({ ...providers, selected: await api('model', id) })
       } catch (e) {
         const showError = report || notify
         showError(e.message || 'Couldn’t change the AI model.')
@@ -980,6 +1005,7 @@ function App() {
       )}
       {modal === 'chrome' && <ChromeHelp close={close} />}
       {modal === 'safari' && <SafariHelp close={close} />}
+      {modal === 'providers' && <ProviderDialog model={model} close={close} />}
       {modal === 'settings' && (
         <Preferences
           state={s}
