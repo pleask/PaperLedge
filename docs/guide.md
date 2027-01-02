@@ -66,13 +66,15 @@ Select a folder or tag first to search within it. **Enter** or **↓** moves to 
 
 ### Search the library or look online
 
-Press **Ctrl+J** or **⌘J** to focus chat. **Enter** sends your message and **Shift+Enter** starts a new line. With ChatGPT connected, ask a question in your own words. PaperLedge can refine a search, read saved text, consult public sources, and cite both kinds of evidence in one answer.
+Press **Ctrl+J** or **⌘J** to focus chat. **Enter** sends your message and **Shift+Enter** starts a new line. With a [connected reader](providers.md), ask in your own words. The reader decides which steps to take. A general question can be answered without opening any records. For research, the reader can search titles or full text, open passages, compare public sources and cite both kinds of evidence in one answer.
 
-- Ask `What’s the link for Attention Is All You Need?`. Open the link in your browser or choose **Copy**. A **Library** label indicates a saved address or DOI. A **Web** label indicates an online source. PaperLedge checks the page behind a search result. It can miss sites that block access, use sign-in or offer only a PDF.
+The **Full text** search is also available on its own. See [coverage and privacy](full-text.md#privacy-and-coverage) for what gets indexed. When a check cannot read a document, try a more specific phrase or open the attachment directly.
+
+- Ask `What’s the link for Attention Is All You Need?`. Open the link in your browser or choose **Copy**. A **Library** label indicates a saved address or DOI. A **Web** label indicates an online source. PaperLedge checks returned pages and can read searchable public PDFs. Pages behind logins, scans and sites that block requests can still be missed.
 - Try `Compare this paper with recent studies on estuary bird counts`. Expand a numbered passage or **Source excerpt** to check the answer. You can follow up with `What month did the survey cover?` or `What’s the link for the second paper?`.
 - If the topic is only in your library, chat can suggest keywords. Choose **Use in a draft** to check or edit the words before you send them. A suggestion on its own does not start a search.
 - Include up to three public page links, DOIs or arXiv IDs in a question to compare sources. A list of links on its own opens the import flow.
-- To search one folder, select it. Questions use the current results in **Automatic** scope. New find requests can search across the active library. Use **+ → Look in** to restrict the library records available to the assistant.
+- To search one folder, select it. With **Automatic** scope, filters restrict chat to current results. Select **+ → Look in → Whole library** to look beyond them. Choose the selected reference to stay with one item. The reader can still see the conversation for this profile. Start **New chat** for a fresh conversation.
 - To stop new public lookups, turn off **+ → Allow web research**. PaperLedge remembers the setting on this computer. The connected model still receives the question and relevant context. Use the top box for a fully local search.
 - A search leaves the library files alone. Choose **Review & add** on a new source to inspect it before saving. For direct imports, paste a DOI, arXiv ID or public HTTPS link, or send `Add Counting Shorebirds in Estuaries`. Check the match and destination before choosing **Add with PDF** or **Add to library**.
 
@@ -113,7 +115,7 @@ Select a reference and open **Details**. If it has several PDFs, choose the one 
 
 If a model is connected, [it checks the selected PDF or webpage and any matching publication record](#what-leaves-your-computer). It can recognise a download name saved as a title and read authors arranged in columns. PaperLedge checks the proposed details against the sources before saving them. When signed out, you can still recover a title from a clear PDF heading or a matching DOI.
 
-Changes take effect immediately, including in a shared library. Review the list above **Citation** and choose **Undo correction** to restore the previous values.
+Check the saved and proposed fields under **Review metadata**. Expand **Evidence** where available. Choose **Apply changes** to update the record, including in a shared library. Cancelling leaves the reference untouched. A changed record requires a new review. **Undo correction** in **Details** restores the previous values.
 
 In this example, PaperLedge finds the title _Survey of Migratory Birds_, three authors and the year on the first page of a fictional PDF. It keeps the original citation key generated from the URL.
 
@@ -130,7 +132,7 @@ In this example, PaperLedge finds the title _Survey of Migratory Birds_, three a
 
 **Fix** preserves the key shown in **Details**. For an older Papis record without an explicit key, PaperLedge writes the previous inferred key before editing the metadata. Notes, attachments and the existing folder stay in place. To change the citation key deliberately, use **Edit** and update any documents that cite the old key. Undoing a correction made in an older version can restore that version’s previous key.
 
-**To tidy several titles at once**, choose **+ → Look in → Current results** in the message bar and send `Fix these references`. This checks titles locally. For just the selected title, send `Fix this title`.
+**To tidy several titles at once**, filter the list and choose **+ → Look in → Current results**. Ask the reader to clean up the titles, or send `/fix all titles` for a local check. The batch check uses saved records and attached files, preserves printed capitalisation and skips manually corrected titles. Deselect any unwanted proposals before choosing **Apply changes**. If the reader offers a single metadata check in chat, choose **Check and review** to start it.
 
 ## Read and link notes
 
@@ -176,8 +178,8 @@ Follow a reference you already own in PaperPane, save the source sentence and re
 ## What leaves your computer
 
 - **Local work.** Filtering with the top box, importing from Zotero, checking a library and reading a local PDF's details run locally. A synced folder still follows your storage provider's settings.
-- **Online lookups.** Web research is on by default. After you send a message, the assistant can use words from that message for live web search and OpenAlex or Crossref. The public search helper receives a query separately from your library, notes and chat history. Keep private details out of search terms. To look up a saved paper online, include its public title in your question. PaperLedge contacts sites to check results and read public links you supply. Explicit imports by title can use ChatGPT to identify a publication before a catalogue lookup. With web research enabled, **Fix** can look up a DOI or arXiv ID or fetch a public source link when no local copy is available. Group title repairs run locally.
-- **ChatGPT.** Signed-in requests can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. ChatGPT may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** while signed in, PaperLedge can send the saved title, source domain, opening text of the selected PDF or webpage (up to 1,600 characters), line positions and byline. It can also send the title, authors, year and venue from the publication record. Fix excludes your notes and conversation.
+- **Online lookups.** With web research on, a separate reader request considers only your current message and selects a short public phrase from it or permission to read the public links you supplied. The search service can receive that topic and reformulations based on public results. Private tool output, history and notes do not go to the public search helper. A saved address can be shown without visiting it. Check an editable draft before sending it. Keep sensitive details out of web requests and switch off **Allow web research** for private research. Explicit imports with public identifiers or addresses can still contact the named services. When online lookups are allowed, **Fix** can check a record’s DOI or arXiv identifier or its saved source URL. Batch title correction stays local.
+- **Connected model.** Requests can send the prompt, recent turns, relevant reference details, abstract excerpts and supporting passages. Saved webpage text and clips can supply evidence. To include reading notes, turn on **+ → Include shared notes in answers**. The reader may also interpret a contributor search, identify a title from a description or help with title formatting. When you click **Fix** while signed in, PaperLedge can send the saved title, source domain, opening text of the selected PDF or webpage (up to 1,600 characters), line positions and byline. It can also send the title, authors, year and venue from the publication record. Fix excludes your notes and conversation.
 
 Only use online features with material you have permission to share. PaperLedge keeps up to 20 exchanges in memory and can use the last five for follow-ups. **New chat** clears the conversation in the app.
 

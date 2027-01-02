@@ -97,7 +97,7 @@ Both desktop packages include the Chrome extension. Use **Chrome extension → S
 
 Press **Ctrl+F** (**⌘F** on Mac) to filter the visible references by title, author, tag, year, identifier or keywords. This search stays on your computer. Press **Escape** to clear it.
 
-Press **Ctrl+J** (**⌘J** on Mac) to ask PaperLedge a question. With ChatGPT connected, the assistant can search the library, read papers and check the web in one conversation. Open **+ → Allow web research** to turn public lookups off.
+Press **Ctrl+J** (**⌘J** on Mac) to ask PaperLedge a question. With a [connected model](docs/providers.md), chat can search the library, read passages, check public pages and PDFs, and cite both kinds of evidence in one answer. Open **+ → Allow web research** to turn public lookups off.
 
 | Try this                                                         | What happens                                                                   |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -116,6 +116,6 @@ Put the library in a synced folder and [invite people through your storage provi
 
 ## Privacy
 
-The top search box, PDF imports and Zotero imports run locally. When web research is on, chat can send terms from your request to public catalogues or web search. When you use ChatGPT, it can receive your question, relevant passages, reference details and recent conversation. Shared notes are excluded from answers unless you opt in. See [what leaves your computer](docs/guide.md#what-leaves-your-computer) for details.
+The top search box, PDF imports and Zotero imports run locally. When web research is on, chat can send a topic from your current message and follow-up terms based on public results to a catalogue or search service. Your chosen reader can receive your question, relevant passages, reference details and recent conversation. Shared notes are excluded from answers unless you opt in. See [what leaves your computer](docs/guide.md#what-leaves-your-computer) for details.
 
 If you run into a problem, check the [troubleshooting guide](docs/guide.md#troubleshooting) or [open an issue](https://github.com/pleask/PaperLedge/issues). Use a made-up example in a public report so your papers, notes and account details stay private.

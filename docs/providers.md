@@ -14,13 +14,13 @@ A choice applies to new requests. Changing it during a question leaves the curre
 
 ## What leaves this computer
 
-An assistant request can include the question, recent turns with the current provider, reference titles, authors, tags, abstracts and relevant passages. Questions can include evidence from attached PDFs and saved webpages. **Fix** can share the title page or a source excerpt to check credits. PaperLedge checks proposed metadata against the source before applying corrections. Review the result in **Details**.
+An assistant request can include the question, recent turns with the current provider, reference titles, authors, tags, abstracts and relevant passages. Questions can include evidence from attached PDFs and saved webpages. **Fix** can share the title page or a source excerpt to check credits. PaperLedge checks proposed metadata against the source. Review each proposed change before applying it. You can undo a correction in **Details**.
 
 The online lookup switch controls additional network activity. The selected model still receives the request. For local processing, use a local server you control and leave online lookups off.
 
-- **Allow online lookups during assistant requests** lets metadata repairs contact catalogues and publishers. With this off, corrections can use attached papers and saved pages.
+- **Allow online lookups during assistant requests** permits chat research and metadata checks to contact public sources when **Allow web research** is also on. With this off, your model can use permitted library material. The model endpoint still receives your requests.
 - A deliberate public lookup, such as adding by DOI, using a URL or choosing **Search online**, can contact scholarly catalogues or the requested publisher even while signed out. Keep private details out of those searches.
-- Configure **Brave Search API** or **SearXNG** for wider web searches. The search service receives the typed public query. The selected model can see the search results. PaperLedge verifies publication pages before offering a result. The **Off** option keeps public searches to catalogues and direct links.
+- Configure **Brave Search API** or **SearXNG** for wider web searches. The search service can receive a topic from the current message and reformulations based on public search results. The selected model can see the search results. PaperLedge verifies publication pages before offering a result. The **Off** option keeps public searches to catalogues and direct links.
 
 ## Keys and errors
 

@@ -21,14 +21,18 @@ Choose **Reading → Find citing papers**. PaperLedge checks PDFs and verified s
 | Bibliography     | A matching title or DOI appears in a likely reference entry. Its use in the text was unclear.                          |
 | Possible mention | There is a title or DOI match with too little evidence to infer a citation.                                            |
 
+If a match looks ambiguous, choose **Check ambiguous citations**. This optional step shares reference details and short excerpts from up to three matching documents with the selected model. It looks for the exact entry and a corresponding marker in the body. PaperLedge checks both against the indexed text and shows the entry alongside the passage. Treat **Possible citation** as a lead to inspect.
+
 ![A citation found on page 1 of another paper](reading-citations.png)
 
 Click a title for the record or **Open passage** to read the original. This is a local search and can miss split titles, unusual citation styles, scans, or references spanning two pages. It examines up to 30 matching documents and two million characters per check, and shows up to five excerpts per document. A missing result does not rule out a citation.
 
 In PaperPane’s title menu, **Related papers in PaperLedge…** suggests up to six documents. Each result names a citation, shared tag or title words that led to the suggestion. When **Suggest references** is on, a shortcut appears above the sidebar if matches are available.
 
+To look for the same argument under different terminology, choose **Find a connection** in PaperPane’s related papers window. Optionally enter a focus and choose **Ask reader**. This shares short extracts of the open paper and relevant titles or indexed PDF passages with the selected model. Check the reason, then open a match to see the indexed attachment and page. **Title only** indicates a topic match. Connections are separate from citation evidence.
+
 ## Privacy and removal
 
-PaperLedge writes a catalogue of bibliographic identifiers and attachment names in its local profile. **Find citing papers** builds a separate private index of attachment text. Neither operation sends documents to an AI service. Turning off **Settings → PaperPane library links** removes the matching catalogue. Disconnect the library to remove its index as well. Discovery details stay in the local profile for when you reconnect.
+PaperLedge writes a catalogue of bibliographic identifiers and attachment names in its local profile. **Find citing papers** builds a separate private index of attachment text. Both steps run locally. The separate model checks above can send excerpts when you request them. Turning off **Settings → PaperPane library links** removes the matching catalogue. Disconnect the library to remove its index as well. Discovery details stay in the local profile for when you reconnect.
 
 Build both apps on this branch in sibling folders named PaperPane and PaperLedge. Run `npm run test:library-pair` in PaperLedge to exercise this workflow with temporary profiles and local papers.
