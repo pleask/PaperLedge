@@ -234,6 +234,18 @@ function App() {
         notify(clip.error)
         return
       }
+      if (clip.readerTicket) {
+        const next = await perform(() => api('fromReader', clip.readerTicket))
+        if (next) {
+          set(next.state)
+          reset(next.id)
+          tab('Reading')
+          requestAnimationFrame(() =>
+            document.getElementById(next.id)?.scrollIntoView({ block: 'nearest' }),
+          )
+        }
+        return
+      }
       if (!s.active) {
         backlog.current.unshift(clip)
         show('folder')
@@ -372,6 +384,7 @@ function App() {
   function addComplete(result, editing) {
     set(result.state)
     reset(result.id)
+    if (modal?.editor?.fromPaperPane) tab('Reading')
     close()
     if (result.readingWarning) return notify(result.readingWarning)
     notify(

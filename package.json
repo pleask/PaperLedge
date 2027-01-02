@@ -20,6 +20,7 @@
     "test:papis": "node tests/papis.mjs",
     "test:webkit": "node tests/webkit.mjs && clang -fobjc-arc -framework Foundation tests/transport.m -o work/check-transport && work/check-transport",
     "test:reading": "node tests/reading.mjs",
+    "test:library-pair": "node tests/library-pair.mjs",
     "test:links": "node tests/note-links.mjs",
     "test:live": "node tests/live.mjs",
     "test:assistant": "node tests/assistant.mjs",

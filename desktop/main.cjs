@@ -28,8 +28,10 @@ if (testing) {
   app.dock?.hide()
 }
 const home = app.getPath('userData')
-const { readingLibrary, discovery } = require('./reading.cjs')
+const { readingLibrary, documentMap, discovery } = require('./reading.cjs')
+const { citedBy } = require('./cited-by.cjs')
 const reading = readingLibrary(home)
+const arrivals = new Map()
 const modelPreference = require('./models.cjs').modelPreference(home)
 const { codexJson } = require('./rank.cjs')
 const helper = (name) =>
@@ -99,6 +101,11 @@ let win,
 const send = (event, data) => {
   if (win && !win.isDestroyed() && ready) win.webContents.send(event, data)
 }
+const fullText = require('./full-text.cjs').fullTextService({
+  home,
+  helper: helper('ShelfText'),
+  report: (value) => send('fullTextProgress', value),
+})
 const paperpane = () =>
   testing && !app.isPackaged && process.env.PAPERLEDGE_TEST_PANE !== undefined
     ? process.env.PAPERLEDGE_TEST_PANE || undefined
@@ -175,6 +182,7 @@ async function select(root) {
   const lib = new Library(root, prefs.profile, firstPage)
   await lib.load()
   stop()
+  fullText.stop()
   library = lib
   prefs.active = root
   save()
@@ -336,7 +344,14 @@ app.on('open-url', (event, url) => {
   event.preventDefault()
   receiveURL(url)
 })
-async function receive(file) {
+async function receive(file, fromOS = false) {
+  const transfer = fromOS && reading.incoming(file)
+  if (transfer?.mode === 'reading') {
+    const ticket = randomUUID()
+    arrivals.set(ticket, transfer)
+    if (arrivals.size > 20) arrivals.delete(arrivals.keys().next().value)
+    return { readerTicket: ticket }
+  }
   if (/\.shelfclip$/i.test(file)) {
     const st = await f.lstat(file)
     if (!st.isFile() || st.size > maxEnvelope) throw Error('Invalid clip file.')
@@ -347,10 +362,21 @@ async function receive(file) {
       await h.close()
     }
   }
-  return prepareFile(file)
+  const draft = await prepareFile(file)
+  if (transfer?.mode === 'save') {
+    if (draft.fingerprint !== transfer.sha256)
+      throw Error('This PDF changed since it was opened in PaperPane.')
+    localFiles.get(draft.token).pane = transfer
+    draft.fromPaperPane = true
+    draft.title = transfer.title || draft.title
+    draft.doi ||= transfer.doi
+    draft.url ||= transfer.url
+    draft.discovered = transfer.source
+  }
+  return draft
 }
 function receiveFile(file) {
-  return receive(file)
+  return receive(file, true)
     .then(inbound)
     .catch((e) => inbound({ error: e.message }))
 }
@@ -415,6 +441,30 @@ handler('start', async () => {
   return state()
 })
 handler('pop', () => pending.shift() || null)
+handler('fromReader', (ticket) =>
+  serial(async () => {
+    const transfer = arrivals.get(ticket)
+    arrivals.delete(ticket)
+    const root = prefs.locations.find((location) => hash(location) === transfer?.library)
+    if (!root || !prefs.readerLinks) throw Error('This PaperLedge library is no longer connected.')
+    const lib = library?.root === root ? library : new Library(root, prefs.profile, firstPage)
+    await lib.load()
+    const doc = documentMap(lib).get(transfer.id)
+    if (!doc) throw Error('This document is no longer in the library.')
+    const { item, document } = doc
+    await passageDestination(lib, item.id, { document, page: 0, sha256: transfer.sha256 })
+    if (transfer.source) await reading.remember(lib, item.id, { source: transfer.source })
+    if (library !== lib) {
+      stop()
+      fullText.stop()
+      library = lib
+      prefs.active = root
+      save()
+      subscribe(lib)
+    }
+    return { state: state(), id: item.id }
+  }),
+)
 handler('folder', (which) => serial(() => folder(which)))
 const importer = require('./zotero-session.cjs').importer({
   home: testing ? home : os.homedir(),
@@ -454,10 +504,30 @@ action('checkLibrary', async (lib) => {
   }
 })
 handler('stopCheck', () => checker?.abort())
+let citationSearch
+handler('citedBy', async (key, id, ticket, cancel) => {
+  const lib = library
+  if (!lib || key !== hash(lib.root)) throw Error('The library changed. Search again.')
+  if (cancel) {
+    if (citationSearch?.ticket === ticket) citationSearch.controller.abort()
+    return
+  }
+  citationSearch?.controller.abort()
+  const job = { ticket, controller: new AbortController() }
+  citationSearch = job
+  try {
+    const result = await citedBy(lib, id, fullText, job.controller.signal)
+    if (lib !== library) throw Error('The library changed. Search again.')
+    return result
+  } finally {
+    if (citationSearch === job) citationSearch = undefined
+  }
+})
 handler('select', (root) => serial(() => select(root)))
 handler('forget', (root) =>
   serial(async () => {
     if (!prefs.locations.includes(root)) throw Error('This folder is no longer connected.')
+    await fullText.clear({ root })
     prefs.locations = prefs.locations.filter((x) => x !== root)
     if (root === prefs.active) {
       clearWatcher()
@@ -613,6 +683,7 @@ action('add', async (lib, values, token, pdf, clip, destination, ticket, reason)
   }
   if (library !== lib) {
     stop()
+    fullText.stop()
     library = lib
     prefs.active = lib.root
     save()
@@ -755,6 +826,7 @@ function createWindow() {
   win.on('closed', () => {
     importer.close()
     checker?.abort()
+    fullText.stop()
     clearWatcher()
     stop()
     win = null
@@ -772,6 +844,7 @@ app.on('before-quit', () => {
 })
 app.on('will-quit', () => {
   stop()
+  fullText.stop()
   account.close()
 })
 app.on('window-all-closed', () => {

@@ -497,9 +497,11 @@ export function Editor({ initial, onDone, close, state }) {
       title={
         editing
           ? 'Edit reference'
-          : initial.fromBrowser
-            ? 'Save from ' + initial.fromBrowser
-            : 'Add reference'
+          : initial.fromPaperPane
+            ? 'Save from PaperPane'
+            : initial.fromBrowser
+              ? 'Save from ' + initial.fromBrowser
+              : 'Add reference'
       }
       close={close}
       locked={!!working}
@@ -508,6 +510,13 @@ export function Editor({ initial, onDone, close, state }) {
       <form onSubmit={save} className="editor">
         <div className="editor-scroll">
           <fieldset className="form" disabled={!!working}>
+            {initial.fromPaperPane && initial.discovered && draft.token === initial.token && (
+              <div className="reading-draft">
+                <strong>Found in {initial.discovered.title}</strong>
+                {initial.discovered.quote && <blockquote>{initial.discovered.quote}</blockquote>}
+                <small>This context stays in Reading on this computer.</small>
+              </div>
+            )}
             {!editing && (
               <>
                 <label>

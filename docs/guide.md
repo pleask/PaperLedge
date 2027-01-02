@@ -153,6 +153,10 @@ To remove a folder from the sidebar, open **Settings → Connected folders → D
 
 <a id="what-leaves-your-mac"></a>
 
+## Connected libraries
+
+Follow a reference you already own in PaperPane, save the source sentence and review papers that cite it under **Reading**. See [Connect a local library](connected-library.md) for setup, verification and privacy details.
+
 ## What leaves your computer
 
 - **Local work.** Previewing suggestions, importing from Zotero, checking a library and reading a local PDF's details run locally. A synced folder still follows your storage provider's settings.

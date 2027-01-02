@@ -1,16 +1,43 @@
 import Foundation
+import AppKit
 import PDFKit
+import Vision
 
 // Short-lived process. PDF text is returned only to the parent over a pipe.
-guard CommandLine.arguments.count == 3, let limit = Int(CommandLine.arguments[2]),
-      let pdf = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1])),
+let arguments = CommandLine.arguments
+guard [3, 4].contains(arguments.count),
+      let pdf = PDFDocument(url: URL(fileURLWithPath: arguments[1])),
       !pdf.isLocked else { exit(1) }
+let start = arguments.count == 4 ? (Int(arguments[3]) ?? -1) : 0
+guard start >= 0, start < pdf.pageCount else { exit(1) }
+// OCR is a separate, explicit operation for one sparse page. Use Vision on
+// the Mac and keep both the raster and the recognised text off the PDF.
+if arguments[2] == "--ocr" {
+    guard let page = pdf.page(at: start) else { exit(1) }
+    let box = page.bounds(for: .cropBox)
+    guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0 else { exit(1) }
+    let scale = 2400 / max(box.width, box.height)
+    let size = CGSize(width: box.width * scale, height: box.height * scale)
+    guard size.width >= 1, size.height >= 1, size.width.isFinite, size.height.isFinite,
+          let image = page.thumbnail(of: size, for: .cropBox)
+              .cgImage(forProposedRect: nil, context: nil, hints: nil) else { exit(1) }
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.automaticallyDetectsLanguage = true
+    do {
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        FileHandle.standardOutput.write(Data(lines.joined(separator: "\n").prefix(30000).utf8))
+        exit(0)
+    } catch { exit(1) }
+}
+guard let limit = Int(arguments[2]), limit > 0 else { exit(1) }
 let attrs = pdf.documentAttributes ?? [:]
 let title = attrs[PDFDocumentAttribute.titleAttribute] as? String ?? ""
 let author = attrs[PDFDocumentAttribute.authorAttribute] as? String ?? ""
 var pages: [String] = []
 var budget = 1500000
-for i in 0..<min(limit, pdf.pageCount) {
+for i in start..<(start + min(limit, pdf.pageCount - start)) {
     if budget <= 0 { break }
     autoreleasepool {
         let page = String((pdf.page(at:i)?.string ?? "").prefix(min(budget,30000)))
@@ -53,7 +80,7 @@ func detachedByline(_ lines: [PDFSelection], on page: PDFPage) -> String? {
 // isn't reliable metadata. A distinct heading above the byline often is.
 var byline: String?
 var opening: [[String: Any]] = []
-if limit <= 2, let first = pdf.page(at: 0) {
+if limit <= 2, start == 0, let first = pdf.page(at: 0) {
     let box=first.bounds(for:.cropBox)
     if box.height>0, box.width>0, let lines=first.selection(for:box)?.selectionsByLine() {
         byline = detachedByline(Array(lines.prefix(20)), on: first)

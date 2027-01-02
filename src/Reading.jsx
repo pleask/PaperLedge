@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
+import { CitingPapers } from './CitingPapers.jsx'
 import { api } from './forms.jsx'
 
 function pageLabel(item) {
@@ -25,7 +26,7 @@ export function Reading({ state, it, perform, notify, navigate, revision }) {
     <div className="reading section">
       <div className="eyebrow">On this computer</div>
       <h2>{it.title}</h2>
-      {origin && (
+      {origin && (origin.sources.length > 0 || origin.via) && (
         <section>
           <h3>How I found this</h3>
           {origin.via && <p className="muted">Found via {origin.via}</p>}
@@ -54,6 +55,7 @@ export function Reading({ state, it, perform, notify, navigate, revision }) {
           <p className="muted">These details stay on this computer.</p>
         </section>
       )}
+      <CitingPapers {...{ state, it, perform, navigate }} />
     </div>
   )
 }
